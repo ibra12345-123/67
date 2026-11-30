@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - "GigenLite-debug-apk (6).zip"
+      - "gigenlite-app (2).zip"
 
 permissions:
   contents: write

@@ -20,15 +20,15 @@ jobs:
 
       - name: Extract ZIP into repository root
         run: |
-          test -f "GigenLite-debug-apk (6).zip"
-          unzip -o "GigenLite-debug-apk (6).zip" -d .
+          test -f "gigenlite-app (2).zip"
+          unzip -o "gigenlite-app (2).zip" -d .
 
       - name: Commit extracted files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git reset -- "GigenLite-debug-apk (6).zip"
+          git reset -- "gigenlite-app (2).zip"
           if ! git diff --cached --quiet; then
             git commit -m "Extract ZIP archive into repository root"
             git push

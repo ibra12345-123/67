@@ -607,8 +607,8 @@ function sendLibInfo(){
 }
 function loadGames(){
   var fallback=[
-    {id:'jary-alwohoosh',title:'جري الوحوش',desc:'لعبة أكشن ومغامرة',icon:'👹',genre:'أكشن',players:'1',color:'#8d3bd1',url:'GigenLite/app/src/main/assets/games/jary-alwohoosh.html'},
-    {id:'milezero',title:'MILE ZERO – السفر الطويل',desc:'رحلة قيادة ومغامرة',icon:'🚗',genre:'قيادة',players:'1',color:'#2b9bba',url:'GigenLite/app/src/main/assets/games/milezero.html'}
+    {id:'jary-alwohoosh',title:'جري الوحوش',desc:'لعبة أكشن ومغامرة',icon:'👹',genre:'أكشن',players:'1',color:'#8d3bd1',url:'games/jary-alwohoosh.html'},
+    {id:'milezero',title:'MILE ZERO – السفر الطويل',desc:'رحلة قيادة ومغامرة',icon:'🚗',genre:'قيادة',players:'1',color:'#2b9bba',url:'games/milezero.html'}
   ];
   var done=function(arr){games=(arr&&arr.length)?arr:fallback;renderDeck();sendLibInfo();};
   if(AN&&AN.getGames){ try{var nativeGames=JSON.parse(AN.getGames());if(nativeGames&&nativeGames.length){done(nativeGames);return;}}catch(e){} }

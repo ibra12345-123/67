@@ -123,6 +123,7 @@ body.playing #play{display:block}
   <div id="play"><iframe id="gf" allow="autoplay; gamepad"></iframe><div id="loading">جاري تحميل اللعبة…</div></div>
   <div id="pill" title="اتصال اليد"><i id="net"></i><span class="k">اتصال اليد</span><b id="code">----</b></div>
   <div id="gearBtn" title="الإعدادات">⚙</div>
+  <div id="storeBtn" title="المتجر">🛍️</div>
   <div id="chips"></div>
   <div id="modal"><div class="box" id="box"></div></div>
   <div id="toasts"></div>
@@ -455,7 +456,7 @@ function renderDeck(){
       c.style.setProperty('--c1',mix(col,'#ffffff',.15));c.style.setProperty('--c2',mix(col,'#000000',.55));c.style.setProperty('--c3',mix(col,'#000000',.85));
       var art=mk('art',face); mk('gem',art);
       mk('genre',art,g.genre||'لعبة'); mk('pips',art,'👥 '+(g.players||'1'));
-      /* جميع الألعاب مجانية؛ لا تعرض أسعاراً */
+      if(g.price) mk('price-tag',art,'💰 '+g.price+' ر.س');
       mk('ico',art,g.icon||'🎮');
       var pl=mk('plate',face); mk('',pl).outerHTML='<h3></h3>'; pl.firstChild.textContent=g.title;
       var d=document.createElement('p');d.textContent=g.desc||'';pl.appendChild(d);
@@ -491,8 +492,9 @@ function renderHints(){
   h+=hint(N[0],g&&g.add?T('add'):T('play'));
   h+=hint(N[8],T('hand'));
   h+=hint(N[16],T('settings'));
+  h+=hint(N[6],'🛍️ المتجر');
   if(!HDMI&&AN) h+=hint(N[3],T('tvlink'));
-  if(g&&g.user){ h+=hint(N[9],T('del')); }
+  if(g&&g.user){ h+=hint(N[9],T('del')); h+=hint(N[7],'💰 السعر'); }
   $('hints').innerHTML=h;
 }
 
@@ -562,6 +564,7 @@ function menuMove(d){
 }
 $('pill').onclick=function(){ if(!modalKind) openModal('room'); else closeModal(); };
 $('gearBtn').onclick=function(){ if(!modalKind) openSettings(); else if(modalKind==='settings') closeSettings(); };
+$('storeBtn').onclick=function(){ if(!modalKind) openStore(); else if(modalKind==='store') closeModal(); };
 $('modal').onclick=function(e){ if(e.target===$('modal')&&modalKind==='room')closeModal(); };
 
 function activate(){
@@ -585,7 +588,8 @@ function nav(idx){
   else if(idx===0)activate();
   else if(idx===8)openModal('room');
   else if(idx===16)openSettings();
-  else if(idx===6||idx===7){}
+  else if(idx===6)openStore();
+  else if(idx===7)priceGame();
   else if(idx===3&&!HDMI&&AN&&AN.askTvCode)AN.askTvCode(tvCode||'');
   else if(idx===9){var g=allItems()[focus]; if(g&&g.user&&AN&&AN.deleteGame)AN.deleteGame(g.id);}
 }
@@ -602,12 +606,13 @@ function sendLibInfo(){
   try{ if(tvConn&&tvConn.open&&mode==='lib') tvConn.send({t:'lib', count:games.length, titles:games.map(function(g){return g.title;}).slice(0,30)}); }catch(e){}
 }
 function loadGames(){
-  var done=function(arr){games=(arr||[]).map(function(g){g.price=null;return g;});renderDeck();sendLibInfo();};
+  var fallback=[
+    {id:'jary-alwohoosh',title:'جري الوحوش',desc:'لعبة أكشن ومغامرة',icon:'👹',genre:'أكشن',players:'1',color:'#8d3bd1',url:'GigenLite/app/src/main/assets/games/jary-alwohoosh.html'},
+    {id:'milezero',title:'MILE ZERO – السفر الطويل',desc:'رحلة قيادة ومغامرة',icon:'🚗',genre:'قيادة',players:'1',color:'#2b9bba',url:'GigenLite/app/src/main/assets/games/milezero.html'}
+  ];
+  var done=function(arr){games=(arr&&arr.length)?arr:fallback;renderDeck();sendLibInfo();};
   if(AN&&AN.getGames){ try{var nativeGames=JSON.parse(AN.getGames());if(nativeGames&&nativeGames.length){done(nativeGames);return;}}catch(e){} }
-  done([
-    {id:'jary-alwohoosh',title:'جري الوحوش',desc:'لعبة أكشن ومغامرة',icon:'👹',genre:'أكشن',players:'1',color:'#8d3bd1',url:'jary-alwohoosh%20(2).html'},
-    {id:'milezero',title:'MILE ZERO – السفر الطويل',desc:'رحلة قيادة ومغامرة',icon:'🚗',genre:'قيادة',players:'1',color:'#2b9bba',url:'milezero%20(5).html'}
-  ]);
+  fetch('games/index.json').then(function(r){if(!r.ok)throw new Error('games index unavailable');return r.json();}).then(done).catch(function(){done(fallback);});
 }
 
 /* ---------- الشبكة: PeerJS (اتصال مباشر، بدون سيرفر) ---------- */

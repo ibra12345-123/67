@@ -1,8 +1,11 @@
 # Build the current GigenLite project from the repository's main branch.
-name: Build APK
+name: Build ABK
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build.yml"
 
 permissions:
   contents: read

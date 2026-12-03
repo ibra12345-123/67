@@ -53,6 +53,7 @@ class MainActivity : AppCompatActivity() {
 
     private val ui = Handler(Looper.getMainLooper())
     private lateinit var store: GameStore
+    private lateinit var gigenWeb: gigen.lite.web.GigenWebBridge
     private lateinit var loader: WebViewAssetLoader
     private lateinit var dm: DisplayManager
     private lateinit var root: FrameLayout
@@ -84,6 +85,7 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= 24) try { window.setSustainedPerformanceMode(true) } catch (_: Exception) {}
         hideSystemBars()
         store = GameStore(this)
+        gigenWeb = gigen.lite.web.GigenWebBridge(this, "shell.html")
         dm = getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
 
         // نفس الأصل لكل الملفات: الواجهة + الألعاب (assets) + ألعاب المستخدم (files/games)
@@ -202,6 +204,7 @@ class MainActivity : AppCompatActivity() {
         }
         webViewClient = assetClient()
         addJavascriptInterface(ShellBridge(), "Android")
+        addJavascriptInterface(gigenWeb, "GigenWeb")
         loadUrl("https://appassets.androidplatform.net/assets/shell.html" + if (hdmi) "?hdmi=1" else "")
     }
 
@@ -369,6 +372,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         dm.unregisterDisplayListener(displayListener)
+        gigenWeb.stop()
         closePresentation()
         destroyPhoneShell()
         padView.destroy()

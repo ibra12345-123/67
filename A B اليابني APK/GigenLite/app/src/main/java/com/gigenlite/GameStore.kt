@@ -18,6 +18,24 @@ class GameStore(private val ctx: Context) {
 
     private val palette = listOf("#e8c15a", "#4aa3ff", "#ff7a3d", "#18e0a0", "#b36bff", "#ff5b8a")
 
+    // بيانات افتراضية للألعاب المدمجة التي لا تحتوي على وسوم gl:* أو gigen-*.
+    // تبقى وسوم الملف هي المصدر الأول متى توفرت.
+    private data class GameDefaults(
+        val category: String, val genre: String, val icon: String,
+        val color: String, val desc: String, val players: String = "1"
+    )
+    private val gameDefaults = mapOf(
+        "ash-and-iron" to GameDefaults("adventure", "مغامرة", "⚔️", "#a66a36", "مغامرة وبقاء في عالم الحديد والرماد."),
+        "battle-champions" to GameDefaults("fighting", "قتال", "🥊", "#d63a5a", "واجه الأبطال في معارك وتحديات."),
+        "jary-alwohoosh" to GameDefaults("arcade", "أركيد", "🐺", "#6b3df0", "تحديات جري ومراوغة الوحوش."),
+        "last-command" to GameDefaults("strategy", "استراتيجية", "🛡️", "#6a74c8", "خطط لتحسم المواجهة في الأمر الأخير."),
+        "mile-zero" to GameDefaults("adventure", "مغامرة", "🧭", "#2fae6b", "رحلة طويلة تبدأ من نقطة الصفر."),
+        "neon-snake" to GameDefaults("arcade", "أركيد", "🐍", "#18e0a0", "نسخة أركيد سريعة من لعبة الثعبان."),
+        "pong-arena" to GameDefaults("sports", "رياضة", "🏓", "#e0a020", "مواجهات تنس الطاولة في الحلبة."),
+        "someone-is-watching" to GameDefaults("horror", "رعب", "👁️", "#7a2f8f", "تجربة رعب وغموض."),
+        "star-drift" to GameDefaults("racing", "سباق", "🚀", "#4aa3ff", "انجراف وسباق بين النجوم.")
+    )
+
     /** الأسعار: يحددها صاحب الجهاز بنفسه من الواجهة (مو من اللعبة نفسها). 0 أو غير موجودة = مجانية.
      *  هذا تسعير/كتالوج محلي فقط — ما فيه دفع إلكتروني حقيقي ولا قفل وصول. */
     private fun loadPrices(): JSONObject =
@@ -32,18 +50,20 @@ class GameStore(private val ctx: Context) {
 
     private fun meta(id: String, html: String, user: Boolean, prices: JSONObject): JSONObject {
         fun tag(name: String): String? =
-            Regex("<meta\\s+name=[\"']gl:$name[\"']\\s+content=[\"']([^\"']*)[\"']", RegexOption.IGNORE_CASE)
+            Regex("<meta\\s+name=[\\\"']gl:$name[\\\"']\\s+content=[\\\"']([^\\\"']*)[\\\"']", RegexOption.IGNORE_CASE)
                 .find(html)?.groupValues?.get(1)?.trim()
+        val defaults = gameDefaults[id]
         val title = Regex("<title>(.*?)</title>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
             .find(html)?.groupValues?.get(1)?.trim().takeUnless { it.isNullOrEmpty() } ?: id
         return JSONObject().apply {
             put("id", id)
             put("title", title)
-            put("desc", tag("desc") ?: "")
-            put("icon", tag("icon") ?: "🎮")
-            put("color", tag("color") ?: palette[Math.abs(id.hashCode()) % palette.size])
-            put("genre", tag("genre") ?: "لعبة")
-            put("players", tag("players") ?: "1")
+            put("desc", tag("desc") ?: defaults?.desc ?: "")
+            put("icon", tag("icon") ?: defaults?.icon ?: "🎮")
+            put("color", tag("color") ?: defaults?.color ?: palette[Math.abs(id.hashCode()) % palette.size])
+            put("genre", tag("genre") ?: defaults?.genre ?: "لعبة")
+            put("category", tag("category") ?: defaults?.category ?: "other")
+            put("players", tag("players") ?: defaults?.players ?: "1")
             put("user", user)
             put("url", if (user) "/user/$id.html" else "/assets/games/$id.html")
             val pr = prices.optDouble(id, 0.0)

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="UTF-8">
+<title>انجراف النجوم</title>
+<meta name="gl:desc" content="سفينتك تنجرف في الفضاء: العصا اليسرى تحرّك، اليمنى تصوّب، والزناد يطلق. فجّر الكويكبات قبل ما تفجّرك.">
+<meta name="gl:icon" content="🚀"><meta name="gl:color" content="#ff7a3d"><meta name="gl:genre" content="أكشن"><meta name="gl:players" content="1">
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block;width:100vw;height:100vh;object-fit:contain}</style></head>
+<body><canvas id="c" width="1280" height="720"></canvas>
+<script>
+var x=document.getElementById('c').getContext('2d'),S,R=[],B=[],P=[],score,lives,inv,over,cool,wave,prevFire=false;
+function rnd(a,b){return a+Math.random()*(b-a);}
+function spawnRock(px,py,r){var a=rnd(0,6.28),v=rnd(30,90)*(1+wave*.08);R.push({x:px,y:py,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:r,rot:rnd(0,6),vr:rnd(-1,1),pts:Array.from({length:10},function(){return rnd(.75,1.1);})});}
+function newWave(){wave++;for(var i=0;i<3+wave;i++){var a=rnd(0,6.28);spawnRock(640+Math.cos(a)*500,360+Math.sin(a)*330,rnd(44,60));}}
+function reset(){S={x:640,y:360,vx:0,vy:0,a:-1.57};R=[];B=[];P=[];score=0;lives=3;inv=2;over=false;cool=0;wave=0;newWave();}
+function burst(px,py,c,n){for(var i=0;i<n;i++){var a=rnd(0,6.28),v=rnd(40,260);P.push({x:px,y:py,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:rnd(.3,.8),c:c});}}
+function wrap(o){o.x=(o.x+1280)%1280;o.y=(o.y+720)%720;}
+function update(dt){
+  var g=(navigator.getGamepads()||[])[0];if(!g)return;
+  var lx=Math.abs(g.axes[0])>.15?g.axes[0]:0,ly=Math.abs(g.axes[1])>.15?g.axes[1]:0;
+  if(g.buttons[14].pressed)lx=-1;if(g.buttons[15].pressed)lx=1;if(g.buttons[12].pressed)ly=-1;if(g.buttons[13].pressed)ly=1;
+  var rx=g.axes[2],ry=g.axes[3],aiming=Math.hypot(rx,ry)>.3;
+  if(aiming)S.a=Math.atan2(ry,rx);else if(Math.hypot(lx,ly)>.3)S.a=Math.atan2(ly,lx);
+  var fire=g.buttons[7].pressed||g.buttons[5].pressed||g.buttons[0].pressed;
+  if(over){if(fire&&!prevFire)reset();prevFire=fire;return;}
+  S.vx+=lx*420*dt;S.vy+=ly*420*dt;S.vx*=Math.pow(.55,dt);S.vy*=Math.pow(.55,dt);
+  S.x+=S.vx*dt;S.y+=S.vy*dt;wrap(S);inv=Math.max(0,inv-dt);cool-=dt;
+  if(fire&&cool<=0){cool=.16;B.push({x:S.x+Math.cos(S.a)*22,y:S.y+Math.sin(S.a)*22,vx:Math.cos(S.a)*760+S.vx,vy:Math.sin(S.a)*760+S.vy,l:1.1});}
+  prevFire=fire;
+  B.forEach(function(b){b.x+=b.vx*dt;b.y+=b.vy*dt;wrap(b);b.l-=dt;});B=B.filter(function(b){return b.l>0;});
+  R.forEach(function(r){r.x+=r.vx*dt;r.y+=r.vy*dt;r.rot+=r.vr*dt;wrap(r);});
+  B.forEach(function(b){R.forEach(function(r){if(!b.dead&&!r.dead&&Math.hypot(b.x-r.x,b.y-r.y)<r.r){b.dead=r.dead=true;score+=r.r>40?20:r.r>26?50:100;burst(r.x,r.y,'#ffb36b',14);if(r.r>26){spawnRock(r.x,r.y,r.r*.6);spawnRock(r.x,r.y,r.r*.6);}}});});
+  B=B.filter(function(b){return !b.dead;});R=R.filter(function(r){return !r.dead;});
+  if(inv<=0)R.forEach(function(r){if(Math.hypot(S.x-r.x,S.y-r.y)<r.r+10){lives--;burst(S.x,S.y,'#9ff',30);S.x=640;S.y=360;S.vx=S.vy=0;inv=2.5;if(lives<=0)over=true;}});
+  if(!R.length)newWave();
+  P.forEach(function(p){p.x+=p.vx*dt;p.y+=p.vy*dt;p.l-=dt;});P=P.filter(function(p){return p.l>0;});
+}
+function draw(){
+  x.fillStyle='#04050d';x.fillRect(0,0,1280,720);
+  x.shadowBlur=0;P.forEach(function(p){x.globalAlpha=Math.min(1,p.l*2);x.fillStyle=p.c;x.fillRect(p.x,p.y,3,3);});x.globalAlpha=1;
+  x.lineWidth=3;x.strokeStyle='#ff9a5c';x.shadowColor='#ff7a3d';x.shadowBlur=14;
+  R.forEach(function(r){x.beginPath();r.pts.forEach(function(k,i){var a=r.rot+i/r.pts.length*6.283;var px=r.x+Math.cos(a)*r.r*k,py=r.y+Math.sin(a)*r.r*k;i?x.lineTo(px,py):x.moveTo(px,py);});x.closePath();x.stroke();});
+  x.fillStyle='#fff';x.shadowColor='#fff';B.forEach(function(b){x.beginPath();x.arc(b.x,b.y,3.5,0,7);x.fill();});
+  if(!over&&(inv<=0||Math.floor(inv*10)%2)){x.save();x.translate(S.x,S.y);x.rotate(S.a);x.strokeStyle='#8cf0ff';x.shadowColor='#4ad';x.beginPath();x.moveTo(22,0);x.lineTo(-14,-13);x.lineTo(-7,0);x.lineTo(-14,13);x.closePath();x.stroke();x.restore();}
+  x.shadowBlur=0;x.fillStyle='#dfe6ff';x.font='bold 28px sans-serif';x.textAlign='left';x.fillText('النقاط '+score+'   الأرواح '+'♥'.repeat(Math.max(0,lives))+'   الموجة '+wave,24,44);
+  if(over){x.fillStyle='#000a';x.fillRect(0,0,1280,720);x.textAlign='center';x.fillStyle='#ff7a3d';x.font='900 72px sans-serif';x.fillText('انتهت اللعبة',640,340);x.fillStyle='#fff';x.font='bold 32px sans-serif';x.fillText('النقاط '+score+' — اضغط الزناد (B2) للإعادة',640,410);}
+}
+var last=performance.now();reset();
+(function loop(t){var dt=Math.min(.05,(t-last)/1000);last=t;update(dt);draw();requestAnimationFrame(loop);})(last);
+</script></body></html>

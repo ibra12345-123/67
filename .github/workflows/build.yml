@@ -1,4 +1,4 @@
-name: Extract ZIP permanently
+name: Extract GigenLite New Archive
 
 on:
   workflow_dispatch:
@@ -13,18 +13,31 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Extract archive into the repository
+      - name: Verify and inspect the new archive
+        shell: bash
         run: |
+          set -euo pipefail
+          test -f "GigenLite-new.zip"
+          echo "Archive: GigenLite-new.zip"
+          unzip -Z1 "GigenLite-new.zip" | tee /tmp/gigenlite-archive-files.txt
+          test -s /tmp/gigenlite-archive-files.txt
+
+      - name: Extract archive only
+        shell: bash
+        run: |
+          set -euo pipefail
           mkdir -p "A B اليابني APK"
-          unzip -o "gigenlite-app (3).zip" -d "A B اليابني APK"
+          unzip -o "GigenLite-new.zip" -d "A B اليابني APK"
 
       - name: Commit extracted files
+        shell: bash
         run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -- "A B اليابني APK/"
           if ! git diff --cached --quiet; then
-            git commit -m "Extract GigenLite archive into repository"
+            git commit -m "Extract GigenLite new original archive"
             git push
           else
             echo "No extracted-file changes to commit."

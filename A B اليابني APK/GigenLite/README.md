@@ -7,9 +7,16 @@
 - `app/src/main/java/com/gigenlite/` — كود أندرويد (MainActivity, GigenLitePresentation للـ HDMI, GameStore).
 - `.github/workflows/build.yml` — يبني لك APK على GitHub بدون Android Studio.
 
+## الألعاب المدمجة
+تتضمن المكتبة ألعاباً جاهزة تظهر كبطاقات تلقائياً من بيانات `gl:*` داخل كل ملف HTML:
+- ثعبان النيون، حلبة بونغ، انجراف النجوم.
+- رماد الحديد، أبطال المعركة، جري الوحوش، الأمر الأخير، MILE ZERO، شخص ما يراقبك.
+
+تعمل الألعاب داخل Android WebView عبر جسر التحكم `GigenLite` ومحاكي Gamepad القياسي. يدعم المشروع WebGL للألعاب ثلاثية الأبعاد، والاهتزاز، وحفظ التقدم المحلي، والاتصال الشبكي حيث تتطلب اللعبة ذلك.
+
 ## البناء
-**أ) Android Studio:** افتح المجلد ← انتظر Sync ← Build ← Build APK(s).
-**ب) GitHub (بدون برامج):** ارفع المجلد في مستودع GitHub ← تبويب Actions ← Build APK ← Run ← حمّل `GigenLite-debug-apk`.
+**أ) Android Studio:** افتح مجلد `GigenLite` ← انتظر Sync ← Build ← Build APK(s).
+**ب) GitHub:** افتح تبويب Actions وشغّل `Build GigenLite APK`، ثم حمّل `GigenLite-debug-apk` من Artifacts. البناء يستخدم Java 17 وAndroid SDK 34 وGradle 8.2.
 
 ## الاستخدام
 1. **HDMI (شاشتين):** وصّل الجوال بالتلفزيون وافتح التطبيق. الواجهة تطلع على التلفزيون، واليد على الجوال. زر `M1` يعرض رمز اتصال اليد. إذا جهازك يعمل «نسخ مرآة» فقط (ما يعطي شاشة مستقلة)، اضغط «ملء الشاشة» في التطبيق وتحكم من جوال ثاني.

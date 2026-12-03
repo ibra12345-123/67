@@ -1,39 +1,35 @@
-name: Build APK
+name: Extract ZIP permanently
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - "GigenLite/**"
+      - "gigenlite-app (3).zip"
       - ".github/workflows/build.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  apk:
+  extract:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: GigenLite
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-      - name: Install Android SDK packages
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Extract archive into the repository
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
-      - uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: "8.2"
-      - name: Build debug APK
-        run: gradle assembleDebug --no-daemon --stacktrace
-      - uses: actions/upload-artifact@v4
-        with:
-          name: GigenLite-debug-apk
-          path: GigenLite/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
+          mkdir -p "A B اليابني APK"
+          unzip -o "gigenlite-app (3).zip" -d "A B اليابني APK"
+
+      - name: Commit extracted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- "A B اليابني APK/"
+          if ! git diff --cached --quiet; then
+            git commit -m "Extract GigenLite archive into repository"
+            git push
+          else
+            echo "No extracted-file changes to commit."
+          fi

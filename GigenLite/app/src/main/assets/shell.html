@@ -505,7 +505,7 @@ var SHIM = '<script>(function(){var P=parent.__GL;'+
  'window.GigenLite={players:function(){return P.getPads().filter(Boolean).length;},exit:function(){P.exitGame();},'+
  'vibrate:function(ms,intensity){P.vibrate(ms,intensity||0);},vibratePattern:function(p){P.vibratePattern((p||[]).join(","));},stopVibrate:function(){P.stopVibrate();},'+
  'name:function(){return P.name();},keyboard:function(opts,cb){return P.keyboard(opts,cb);},price:function(){return P.gamePrice();},'+
- 'secondScreen:function(kind,text){P.secondScreen(kind,text);},touch:function(){return P.touch();}};'+
+ 'secondScreen:function(kind,text){P.secondScreen(kind,text);},touch:function(){return P.touch();},touchXY:function(){return P.touch();}};'+
  'var AC=window.AudioContext||window.webkitAudioContext;if(AC){var oc=AudioNode.prototype.connect,od=AudioNode.prototype.disconnect;var tapped=false;'+
  'function out(c){if(!c.__glOut){var g=c.createGain();oc.call(g,c.destination);c.__glOut=g;P.registerGain(g);'+
  'if(!tapped){tapped=true;try{var d=c.createMediaStreamDestination();oc.call(g,d);P.audioReady(d.stream.getAudioTracks()[0]);}catch(e){}}}return c.__glOut;}'+

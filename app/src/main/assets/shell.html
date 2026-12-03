@@ -194,6 +194,7 @@ var mode='lib', games=[], focus=0, modalKind=null, menuSel=0, pausedMenu=false, 
 /* ---------- اسم اللاعب: يُسجَّل مرة وحدة في النظام، وأي لعبة تقدر تستخدمه (GigenLite.name()) ---------- */
 var myName=null;
 try{myName=localStorage.getItem('gl-name');}catch(e){}
+var lastTouch={x:0,y:0,down:false};
 function ensureName(){
   if(myName)return;
   openKeyboard({title:'أهلاً بك — اكتب اسمك',max:16},function(v){ if(v) GL.setName(v); });
@@ -501,7 +502,10 @@ function renderHints(){
 /* ---------- تشغيل لعبة (الجوال يعالج، العارض يستقبل صورة فقط) ---------- */
 var SHIM = '<script>(function(){var P=parent.__GL;'+
  'try{navigator.getGamepads=function(){return P.getPads();};}catch(e){}'+
- 'window.GigenLite={players:function(){return P.getPads().filter(Boolean).length;},exit:function(){P.exitGame();},vibrate:function(ms){P.vibrate(ms);},name:function(){return P.name();},keyboard:function(opts,cb){return P.keyboard(opts,cb);},price:function(){return P.gamePrice();}};'+
+ 'window.GigenLite={players:function(){return P.getPads().filter(Boolean).length;},exit:function(){P.exitGame();},'+
+ 'vibrate:function(ms,intensity){P.vibrate(ms,intensity||0);},vibratePattern:function(p){P.vibratePattern((p||[]).join(","));},stopVibrate:function(){P.stopVibrate();},'+
+ 'name:function(){return P.name();},keyboard:function(opts,cb){return P.keyboard(opts,cb);},price:function(){return P.gamePrice();},'+
+ 'secondScreen:function(kind,text){P.secondScreen(kind,text);},touch:function(){return P.touch();}};'+
  'var AC=window.AudioContext||window.webkitAudioContext;if(AC){var oc=AudioNode.prototype.connect,od=AudioNode.prototype.disconnect;var tapped=false;'+
  'function out(c){if(!c.__glOut){var g=c.createGain();oc.call(g,c.destination);c.__glOut=g;P.registerGain(g);'+
  'if(!tapped){tapped=true;try{var d=c.createMediaStreamDestination();oc.call(g,d);P.audioReady(d.stream.getAudioTracks()[0]);}catch(e){}}}return c.__glOut;}'+
@@ -527,6 +531,7 @@ function launch(g){
 var current=null;
 function exitGame(){
   stopStream(); if(stTimer){clearInterval(stTimer);stTimer=null;} closeModal();
+  lastTouch={x:0,y:0,down:false}; if(AN&&AN.secondScreen)AN.secondScreen('off','');
   gf().onload=null; gf().srcdoc=''; $('loading').style.display='none';
   mode='lib'; document.body.classList.remove('playing'); current=null; pausedMenu=false;
   Object.keys(sources).forEach(function(k){ if(k!=='kbd'||true){ sources[k].b.fill(false); sources[k].a=[0,0,0,0]; } }); rebuild();
@@ -606,13 +611,9 @@ function sendLibInfo(){
   try{ if(tvConn&&tvConn.open&&mode==='lib') tvConn.send({t:'lib', count:games.length, titles:games.map(function(g){return g.title;}).slice(0,30)}); }catch(e){}
 }
 function loadGames(){
-  var fallback=[
-    {id:'jary-alwohoosh',title:'جري الوحوش',desc:'لعبة أكشن ومغامرة',icon:'👹',genre:'أكشن',players:'1',color:'#8d3bd1',url:'games/jary-alwohoosh.html'},
-    {id:'milezero',title:'MILE ZERO – السفر الطويل',desc:'رحلة قيادة ومغامرة',icon:'🚗',genre:'قيادة',players:'1',color:'#2b9bba',url:'games/milezero.html'}
-  ];
-  var done=function(arr){games=(arr&&arr.length)?arr:fallback;renderDeck();sendLibInfo();};
-  if(AN&&AN.getGames){ try{var nativeGames=JSON.parse(AN.getGames());if(nativeGames&&nativeGames.length){done(nativeGames);return;}}catch(e){} }
-  fetch('games/index.json').then(function(r){if(!r.ok)throw new Error('games index unavailable');return r.json();}).then(done).catch(function(){done(fallback);});
+  var done=function(arr){games=arr||[];renderDeck();sendLibInfo();};
+  if(AN&&AN.getGames){ try{done(JSON.parse(AN.getGames()));}catch(e){done([]);} }
+  else fetch('games/index.json').then(function(r){return r.json();}).then(done).catch(function(){done([]);});
 }
 
 /* ---------- الشبكة: PeerJS (اتصال مباشر، بدون سيرفر) ---------- */
@@ -760,7 +761,13 @@ window.GL = window.__GL = {
     try{localStorage.setItem('gl-name',myName);}catch(e){}
     toast('👋 أهلاً بك يا '+myName);
   },
-  exitGame:exitGame, vibrate:function(ms){if(AN&&AN.vibrate)AN.vibrate(ms|0);},
+  exitGame:exitGame,
+  vibrate:function(ms,intensity){if(AN&&AN.vibrate)AN.vibrate(ms|0,intensity|0);},
+  vibratePattern:function(p){if(AN&&AN.vibratePattern)AN.vibratePattern(String(p||''));},
+  stopVibrate:function(){if(AN&&AN.stopVibrate)AN.stopVibrate();},
+  secondScreen:function(kind,text){if(AN&&AN.secondScreen)AN.secondScreen(String(kind||'off'),String(text||''));},
+  touchXY:function(x,y,down){lastTouch={x:x,y:y,down:!!down};},
+  touch:function(){return lastTouch;},
   registerGain:function(g){gains.push(g);try{g.gain.value=localMute?0:(sysVol/100);}catch(e){}},
   audioReady:function(tr){pendingAudio=tr;if(audioSender){try{audioSender.replaceTrack(tr);}catch(e){}}},
   state:function(){return {mode:mode,room:room,net:netState,tv:tvLinked,pads:slotState.map(function(s){return !!s;}),focus:focus};}

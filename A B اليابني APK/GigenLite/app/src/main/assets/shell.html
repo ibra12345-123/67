@@ -1,0 +1,1651 @@
+<!DOCTYPE html>
+<!--
+=====================================================================================
+ رسالة إلى أي مطوّر ذكاء اصطناعي يقرأ هذا الملف — AI DEVELOPER: READ THIS FIRST
+=====================================================================================
+هذا ملف نظام "جيرين لايت" (Gigen Lite): مكتبة ألعاب + متجر أقسام + يد تحكم + استضافة محلية.
+المطلوب منك غالباً: تبني "لعبة" كملف HTML منفصل. لا تكتب اللعبة داخل هذا الملف.
+
+1) شكل اللعبة
+   - ملف HTML واحد مكتفٍ بنفسه (CSS و JS والصور والأصوات كلها داخله، data: URI).
+   - بدون روابط خارجية؛ لازم تشتغل بدون إنترنت.
+   - الشاشة بالعرض 16:9، وتتمدد مع حجم النافذة.
+
+2) كيف تحط اللعبة في القسم المحدد (إلزامي)
+   ضع داخل وسم head في ملف اللعبة:
+       <meta name="gigen-category" content="racing">
+   القيمة وحدة من هذه فقط:
+       adventure  مغامرة          racing     سباق             cars       سيارات
+       action     أكشن            fighting   قتال             shooting   تصويب
+       sports     رياضة           football   كرة قدم          puzzle     ألغاز
+       brain      ذكاء            strategy   استراتيجية       simulation محاكاة
+       horror     رعب             kids       أطفال            education  تعليمية
+       arcade     أركيد           board      ورق ولوحية       other      أخرى
+   (اختياري) بيانات البطاقة:
+       <meta name="gigen-title"   content="اسم اللعبة">
+       <meta name="gigen-desc"    content="وصف قصير">
+       <meta name="gigen-icon"    content="🏎️">
+       <meta name="gigen-color"   content="#e8503a">
+       <meta name="gigen-players" content="1-4">
+   إذا كان عندك "دليل بناء الألعاب" الخاص بالتطبيق فالتزم ببياناته أيضاً، وأضف سطر القسم فوق.
+
+3) كيف تدخل اللعبة للنظام
+   المستخدم يفتح متجر الألعاب في تطبيق الجوال > يدخل القسم > "إضافة لعبة" > يختار ملف الـ HTML.
+   لو فيه سطر gigen-category تروح اللعبة لقسمها تلقائياً، ولو ما فيه تروح للقسم اللي أُضيفت منه.
+
+4) التحكم: استخدم Gamepad API القياسي فقط (حتى 4 لاعبين)
+       var pad = navigator.getGamepads()[0];     // اقرأه كل إطار داخل requestAnimationFrame
+       pad.buttons[i].pressed ، pad.axes[0..3]
+   أرقام الأزرار وأسماؤها:
+       0=P1(أسفل) 1=P2(يمين) 2=P3(يسار) 3=P4(أعلى)  4=A1 5=B1 6=A2 7=B2  8=M1  9=M2
+       10=S1 11=S2  12=↑ 13=↓ 14=← 15=→  16=H  17=TP     axes: 0,1 العصا اليسرى | 2,3 اليمنى
+   M2 و H محجوزة لقائمة النظام، فلا تعتمد عليها داخل اللعبة.
+
+5) دوال النظام المتاحة داخل اللعبة (تحقق من وجود window.GigenLite)
+       GigenLite.players()  عدد الأيدي        GigenLite.name()    اسم اللاعب
+       GigenLite.exit()     رجوع للمكتبة       GigenLite.vibrate(ms)
+       GigenLite.keyboard({title:'..',max:16}, function(v){ })   // v = null عند الإلغاء
+       GigenLite.price()    سعر اللعبة
+   أحداث على window:  gigenlite-pause (أوقف اللعبة والصوت) و gigenlite-resume (كمّل).
+
+6) الصوت: استخدم Web Audio (AudioContext) عشان يشتغل التحكم بمستوى الصوت من النظام.
+
+7) وضع المتصفح (استضافة محلية)
+   نفس ملف اللعبة يشتغل ويتعالج على جهاز المتصفح (تلفزيون أو غيره)، والجوال يرسل ضغطات فقط.
+   العنوان http محلي، فلا تعتمد على ميزات تحتاج HTTPS، ولا على ملفات جانبية.
+=====================================================================================
+-->
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>جيرين لايت</title>
+<style>
+:root{--gold:#e8c15a;--gold2:#a6782a;--ink:#07060d;--paper:#f3ecd9;--mute:#8d88a6}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:#000;overflow:hidden;font-family:"Noto Kufi Arabic","Segoe UI",Tahoma,sans-serif;color:var(--paper);-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+#stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;background:#0a0814;overflow:hidden}
+/* خلفية: وهج ألوان اللعبة المحددة + نجوم */
+#bg{position:absolute;inset:0;background:radial-gradient(900px 520px at 50% 62%,color-mix(in srgb,var(--glow,#6b3df0) 38%,transparent),transparent 70%),radial-gradient(700px 400px at 10% 0%,#1d1440,transparent 70%),linear-gradient(#0a0814,#05040a);transition:background .5s}
+#stars{position:absolute;inset:0;opacity:.55;background-image:radial-gradient(1.4px 1.4px at 12% 20%,#fff8,transparent),radial-gradient(1px 1px at 33% 70%,#fff6,transparent),radial-gradient(1.6px 1.6px at 58% 12%,#e8c15a99,transparent),radial-gradient(1px 1px at 81% 44%,#fff7,transparent),radial-gradient(1.3px 1.3px at 92% 86%,#fff6,transparent),radial-gradient(1px 1px at 47% 91%,#fff5,transparent),radial-gradient(1.2px 1.2px at 70% 28%,#fff6,transparent);background-size:420px 420px}
+#logo{position:absolute;right:36px;top:22px;font-size:34px;font-weight:900;letter-spacing:0;background:linear-gradient(#fff3c4,var(--gold) 55%,var(--gold2));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 10px #e8c15a55)}
+#logo small{display:block;font-size:13px;font-weight:500;color:var(--mute);-webkit-text-fill-color:var(--mute);margin-top:-2px}
+/* رمز اتصال اليد: فوق يسار دائماً */
+#pill{position:absolute;left:18px;top:16px;z-index:50;display:flex;align-items:center;gap:10px;padding:8px 16px;border-radius:999px;background:#0b0a14d9;border:1.5px solid #e8c15a88;font-weight:800;cursor:pointer;direction:rtl;backdrop-filter:blur(6px)}
+#pill .k{font-size:13px;color:var(--mute);font-weight:600}
+#pill b{font-size:24px;letter-spacing:5px;color:var(--gold);font-variant-numeric:tabular-nums}
+#pill i{width:9px;height:9px;border-radius:50%;background:#777;display:block}
+#pill i.ready{background:#41e08a;box-shadow:0 0 8px #41e08a}
+#pill i.error,#pill i.offline{background:#ff5b5b}
+body.playing #pill{opacity:.6;padding:5px 12px}
+#gearBtn,#storeBtn{position:absolute;right:36px;z-index:50;width:38px;height:38px;border-radius:50%;background:#0b0a14d9;border:1.5px solid #e8c15a88;display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--gold);cursor:pointer;backdrop-filter:blur(6px)}
+#gearBtn{top:72px}
+#storeBtn{top:118px}
+body.playing #gearBtn,body.playing #storeBtn{opacity:.55}
+body.playing #pill b{font-size:18px}
+#chips{position:absolute;left:18px;top:68px;z-index:49;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.chip{padding:6px 14px;border-radius:12px;background:#15122399;border:1px solid #ffffff22;font-size:15px;cursor:pointer;display:flex;gap:8px;align-items:center}
+.chip.ok{border-color:#41e08a88;color:#b9ffd9}
+body.playing .chip.tvbtn{display:none}
+/* المكتبة */
+#lib{position:absolute;inset:0}
+body.playing #lib{display:none}
+#deck{position:absolute;left:0;top:118px;width:1280px;height:470px;direction:ltr}
+.card{position:absolute;left:50%;top:0;width:300px;height:440px;margin-left:-150px;border-radius:26px;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .35s,filter .35s;cursor:pointer;--ang:0deg}
+.card .frame{position:absolute;inset:0;border-radius:26px;padding:4px;background:linear-gradient(160deg,#f6e3a1,#a6782a 40%,#5c3f12 60%,#d9b256)}
+.card.focus .frame{background:conic-gradient(from var(--ang),#fff3c4,#e8c15a,#7a5518,#e8c15a,#fff3c4,#c79b3a,#fff3c4);animation:spin 5s linear infinite}
+@property --ang{syntax:'<angle>';inherits:false;initial-value:0deg}
+@keyframes spin{to{--ang:360deg}}
+.card .face{position:relative;width:100%;height:100%;border-radius:22px;overflow:hidden;background:#0d0b17;direction:rtl}
+.art{position:absolute;left:0;right:0;top:0;height:292px;background:radial-gradient(240px 200px at 50% 58%,var(--c1),var(--c2) 70%,var(--c3));overflow:hidden}
+.art::before{content:"";position:absolute;inset:-60%;background:repeating-conic-gradient(from 0deg at 50% 62%,#ffffff1a 0 6deg,transparent 6deg 18deg);opacity:.55}
+.art::after{content:"";position:absolute;left:0;right:0;bottom:0;height:90px;background:linear-gradient(transparent,#0d0b17)}
+.ico{position:absolute;left:0;right:0;top:62px;text-align:center;font-size:128px;line-height:1;filter:drop-shadow(0 10px 22px #000a) drop-shadow(0 0 30px var(--c1));z-index:2}
+.gem{position:absolute;top:12px;left:50%;margin-left:-14px;width:28px;height:28px;transform:rotate(45deg);background:linear-gradient(135deg,#fff3c4,var(--gold) 50%,#7a5518);border:2px solid #fff6d8;border-radius:5px;z-index:3;box-shadow:0 0 14px #e8c15aaa}
+.pips{position:absolute;right:14px;top:14px;z-index:3;font-size:13px;font-weight:700;padding:3px 10px;border-radius:10px;background:#000a;border:1px solid #ffffff2a}
+.price-tag{position:absolute;left:14px;top:14px;z-index:3;font-size:13px;font-weight:900;padding:4px 11px;border-radius:10px;background:linear-gradient(var(--gold),var(--gold2));color:#1a1407;box-shadow:0 2px 8px #0008}
+.sbox{min-width:560px;max-width:820px;max-height:78vh;overflow-y:auto}
+.product{display:flex;align-items:center;gap:14px;padding:12px 14px;margin:8px 0;border-radius:14px;background:#1a1630aa;border:2px solid #ffffff1a;cursor:pointer}
+.product.sel{border-color:var(--gold);background:#e8c15a1a}
+.product .pic{width:48px;height:48px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:24px;flex:none}
+.product .info{flex:1;text-align:right}
+.product .info b{display:block;font-size:17px}
+.product .info span{font-size:13px;color:var(--mute)}
+.product .tag{font-weight:900;color:#1a1407;background:linear-gradient(var(--gold),var(--gold2));padding:6px 14px;border-radius:10px;flex:none}
+.genre{position:absolute;left:14px;top:14px;z-index:3;font-size:13px;font-weight:700;padding:3px 10px;border-radius:10px;background:#000a;border:1px solid #ffffff2a}
+.plate{position:absolute;left:12px;right:12px;bottom:12px;top:270px;border-radius:16px;padding:14px 16px;background:linear-gradient(#1a1630ee,#0d0b17);border:1px solid #e8c15a44;z-index:4}
+.plate h3{font-size:26px;font-weight:900;color:#fff4cf;line-height:1.2}
+.plate p{margin-top:8px;font-size:14.5px;line-height:1.6;color:#b9b3d0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.corner{position:absolute;width:26px;height:26px;border:3px solid var(--gold);z-index:5;pointer-events:none;opacity:.9}
+.corner.tl{left:10px;top:10px;border-right:0;border-bottom:0;border-radius:12px 0 0 0}.corner.tr{right:10px;top:10px;border-left:0;border-bottom:0;border-radius:0 12px 0 0}
+.corner.bl{left:10px;bottom:10px;border-right:0;border-top:0;border-radius:0 0 0 12px}.corner.br{right:10px;bottom:10px;border-left:0;border-top:0;border-radius:0 0 12px 0}
+.shine{position:absolute;inset:0;z-index:6;background:linear-gradient(115deg,transparent 35%,#ffffff55 50%,transparent 65%);transform:translateX(-120%);pointer-events:none}
+.card.focus .shine{animation:shine .9s ease-out}
+@keyframes shine{to{transform:translateX(120%)}}
+.card.focus{filter:drop-shadow(0 0 28px color-mix(in srgb,var(--c1) 70%,transparent))}
+.card.add .face{background:repeating-linear-gradient(45deg,#110e1e,#110e1e 14px,#151126 14px,#151126 28px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;border:2px dashed #e8c15a66}
+.card.add .plus{font-size:96px;color:var(--gold);line-height:1;font-weight:300}
+.card.add h3{font-size:24px;color:#fff4cf}.card.add p{font-size:14px;color:#b9b3d0;text-align:center;padding:0 28px;line-height:1.6}
+#empty{position:absolute;left:0;right:0;top:300px;text-align:center;font-size:22px;color:var(--mute);display:none}
+#hints{position:absolute;left:0;right:0;bottom:22px;display:flex;justify-content:center;gap:18px;flex-wrap:wrap;direction:rtl}
+.hint{display:flex;align-items:center;gap:8px;font-size:17px;color:#cfc9e6}
+.key{min-width:38px;height:30px;padding:0 9px;border-radius:15px;background:linear-gradient(#2c2f3d,#1a1c26);border:1.5px solid #4a4f66;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;color:var(--gold)}
+/* اللعب */
+#play{position:absolute;inset:0;display:none;background:#000}
+body.playing #play{display:block}
+#gf{position:absolute;left:0;top:0;width:1280px;height:720px;border:0;background:#000}
+#loading{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#05040a;font-size:26px;color:var(--gold);z-index:5}
+/* نوافذ */
+#modal{position:absolute;inset:0;z-index:1000;background:#05040acc;backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center}
+#modal.show{display:flex}
+.box{min-width:560px;max-width:760px;padding:34px 44px;border-radius:26px;background:linear-gradient(#1a1630,#0d0b17);border:2px solid #e8c15a99;text-align:center;box-shadow:0 0 60px #e8c15a33}
+.box h2{font-size:30px;color:#fff4cf;margin-bottom:10px}
+.box .big{font-size:110px;font-weight:900;letter-spacing:22px;color:var(--gold);padding-left:22px;font-variant-numeric:tabular-nums;line-height:1.1;margin:8px 0}
+.box p{font-size:19px;line-height:1.9;color:#cfc9e6}
+.menu{display:flex;flex-direction:column;gap:12px;margin-top:20px}
+.mi{padding:14px 22px;border-radius:16px;background:#15122399;border:2px solid #ffffff22;font-size:22px;font-weight:700}
+.mi.sel{border-color:var(--gold);background:#e8c15a22;color:#fff4cf}
+/* كيبورد النظام الخاص (ليس كيبورد أندرويد) */
+.kbbox{min-width:680px;max-width:920px}
+#kbDisp{min-height:52px;margin:6px 0 18px;padding:10px 18px;border-radius:14px;background:#0a0816;border:2px solid #4a4f66;font-size:26px;letter-spacing:2px;color:#fff;direction:rtl;word-break:break-all}
+#kbDisp .ph{color:var(--mute)}
+#kbDisp .cur{display:inline-block;width:3px;height:26px;background:var(--gold);vertical-align:middle;margin-right:2px;animation:kcur 1s steps(1) infinite}
+@keyframes kcur{50%{opacity:0}}
+#kgrid{direction:ltr}
+.krow{display:flex;flex-direction:row;justify-content:center;gap:6px;margin:5px 0}
+.kkey{min-width:44px;height:48px;padding:0 6px;border-radius:10px;background:linear-gradient(#242736,#15172080);border:2px solid #ffffff22;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;color:#f3ecd9;cursor:pointer;user-select:none}
+.kkey.sel{border-color:var(--gold);background:#e8c15a33;color:#fff4cf;box-shadow:0 0 14px #e8c15a66;animation:kpulse 1s ease-in-out infinite}
+@keyframes kpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+#kbHint{font-size:13px;color:var(--mute);margin:10px 0 2px;direction:rtl}
+#kbHint .key{display:inline-block;background:#242736;border:1px solid #4a4f66;border-radius:8px;padding:2px 8px;color:var(--gold);font-weight:800;margin:0 2px}
+.ktools{display:flex;justify-content:center;gap:10px;margin-top:16px;flex-wrap:wrap}
+.ktools button{min-width:86px;padding:10px 14px;border-radius:12px;background:#1a1630;border:2px solid #e8c15a66;color:var(--gold);font-weight:800;font-size:15px;cursor:pointer}
+.ktools button.go{background:linear-gradient(var(--gold),var(--gold2));color:#1a1407;border-color:#fff3c4}
+#toasts{position:absolute;left:50%;transform:translateX(-50%);bottom:84px;z-index:90;display:flex;flex-direction:column;gap:8px;align-items:center}
+.toast{padding:10px 22px;border-radius:14px;background:#15122cf2;border:1.5px solid var(--gold);font-size:18px;animation:tin .25s ease-out}
+@keyframes tin{from{transform:translateY(12px);opacity:0}}
+/* متجر الأقسام */
+#store{position:absolute;left:90px;top:128px;width:1100px;display:none;direction:rtl}
+#lib.store #store{display:block}
+#lib.store #deck,#lib.store #empty{display:none}
+#storeTitle{text-align:center;font-size:24px;font-weight:900;color:#fff4cf;margin-bottom:14px}
+#cats{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.cat{height:128px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:linear-gradient(#1a1630,#0d0b17);border:2px solid #e8c15a33;cursor:pointer;transition:transform .15s,border-color .15s}
+.cat i{font-style:normal;font-size:42px;line-height:1.1}
+.cat b{font-size:17px;color:#fff4cf}
+.cat span{font-size:12.5px;color:var(--mute)}
+.cat.sel{border-color:var(--gold);transform:scale(1.07);box-shadow:0 0 24px color-mix(in srgb,var(--c) 75%,transparent);background:linear-gradient(color-mix(in srgb,var(--c) 40%,#1a1630),#0d0b17)}
+#catHead{position:absolute;left:0;right:0;top:82px;text-align:center;font-size:22px;font-weight:900;color:#fff4cf}
+#lib.store #catHead{display:none}
+#empty{pointer-events:none}
+/* الاستضافة المحلية */
+#host,#lanStart,#padWrap{position:absolute;inset:0;display:none;z-index:800;background:radial-gradient(900px 520px at 50% 20%,#241553,#05040a 75%);text-align:center}
+#host.show,#lanStart.show{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px}
+#host h2,#lanStart h2{font-size:32px;color:#fff4cf}
+#host p,#lanStart p{font-size:19px;line-height:1.8;color:#cfc9e6;max-width:900px}
+.url{direction:ltr;font-size:54px;font-weight:900;color:var(--gold);user-select:text;-webkit-user-select:text}
+.url.alt{font-size:24px;opacity:.7}
+.btn{font:inherit;font-size:22px;font-weight:800;padding:14px 34px;border-radius:16px;border:2px solid #e8c15a99;background:#1a1630;color:var(--gold);cursor:pointer}
+.btn.go{background:linear-gradient(var(--gold),var(--gold2));color:#1a1407}
+.btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#join{direction:rtl}
+#codeInput,#slotSel{font:inherit;font-size:26px;text-align:center;border-radius:14px;border:2px solid #e8c15a66;background:#0b0918;color:var(--gold);padding:10px;width:320px}
+/* يد التحكم عبر المتصفح (خارج المسرح عشان تملأ الشاشة) */
+#padWrap{position:fixed;z-index:2000}
+#padWrap.show{display:block}
+#padRoot{position:absolute;inset:0}
+#padOut{position:absolute;right:10px;top:10px;z-index:5;font-size:14px;padding:8px 16px}
+#padInfo{font-size:14px;line-height:1.5;text-align:center;direction:rtl;padding:0 8px}
+#padInfo b{color:var(--gold);font-size:20px;display:block}
+#rotate{position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:#05040a;font-size:22px;color:var(--gold);padding:20px}
+@media (orientation:portrait){#rotate{display:flex}}
+.gp-root{position:relative;width:100%;height:100%;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;direction:ltr;font-family:"Noto Kufi Arabic","Segoe UI",Tahoma,sans-serif}
+.gp-stage{position:absolute;left:0;top:0;width:1000px;height:440px;transform-origin:0 0}
+.gp-body{position:absolute;inset:0;width:1000px;height:440px;filter:drop-shadow(0 18px 24px rgba(0,0,0,.55))}
+.gp-b{position:absolute;display:flex;align-items:center;justify-content:center;font-weight:800;color:#c9ccd8;background:linear-gradient(#2c2f3d,#1a1c26);border:1.5px solid #3a3e52;box-shadow:inset 0 1px 0 #4a4f66,0 3px 0 #0c0d13;touch-action:none;transition:transform .05s,box-shadow .05s,filter .05s}
+.gp-b.on{transform:translateY(3px);box-shadow:inset 0 0 14px rgba(255,255,255,.18);filter:brightness(1.5)}
+.gp-round{border-radius:50%;font-size:19px}
+.gp-dp{border-radius:10px;font-size:24px}
+.gp-sh{border-radius:12px 12px 6px 6px;font-size:16px;letter-spacing:.5px}
+.gp-pill{border-radius:10px;font-size:11px;color:#a5aabd}
+.gp-face-p1{color:#6aa9ff}.gp-face-p2{color:#ff6b6b}.gp-face-p3{color:#ff8fd0}.gp-face-p4{color:#5be3a0}
+.gp-home{border-radius:50%;font-size:15px;color:#e8c15a}
+.gp-stick{position:absolute;width:110px;height:110px;border-radius:50%;background:radial-gradient(#0c0d13 55%,#222432);border:2px solid #343850;touch-action:none}
+.gp-thumb{position:absolute;left:23px;top:23px;width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#4b5066,#242635 70%);border:2px solid #53587a;display:flex;align-items:center;justify-content:center;font-size:11px;color:#7d83a3;box-shadow:0 5px 8px rgba(0,0,0,.5);pointer-events:none}
+.gp-dp-hub{position:absolute;width:54px;height:54px;border-radius:50%;background:#14151d}
+.gp-hole{position:absolute;border-radius:16px;background:#07070c;border:2px solid #343850;overflow:hidden;box-shadow:inset 0 0 30px #000}
+.gp-hole.tp{display:flex;align-items:center;justify-content:center;flex-direction:column;color:#8a90ad;font-size:15px;gap:6px;background:linear-gradient(135deg,#10111a,#1b1d2b)}
+.gp-hole.tp.on{filter:brightness(1.6)}
+.gp-light{position:absolute;left:470px;top:14px;width:60px;height:5px;border-radius:3px;background:#3b82f6;box-shadow:0 0 12px #3b82f6}
+
+
+.menu.tight{gap:6px;margin-top:6px}.menu.tight .mi{padding:7px 18px;font-size:19px}
+#rec{position:absolute;left:50%;transform:translateX(-50%);top:8px;z-index:1100;display:none;padding:5px 16px;border-radius:999px;background:#b3121fdd;color:#fff;font-weight:800;font-size:14px;cursor:pointer;direction:ltr}
+/* ما فيه شي ينقص من تحت: أي نافذة أطول من الشاشة تصير قابلة للسحب */
+.box{max-height:700px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+#box #clockBig{font-size:28px!important;margin-bottom:4px!important}
+.box:not(.kbbox){padding-top:20px;padding-bottom:20px}
+#host,#lanStart,#join{overflow-y:auto;justify-content:flex-start!important;touch-action:pan-y}
+#host>:first-child,#lanStart>:first-child,#join>:first-child{margin-top:auto}
+#host>:last-child,#lanStart>:last-child,#join>:last-child{margin-bottom:auto}
+#host>*,#lanStart>*,#join>*{flex-shrink:0}
+@media (prefers-reduced-motion:reduce){.card.focus .frame,.card.focus .shine{animation:none}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bg"></div><div id="stars"></div>
+  <div id="logo">جيرين لايت<small>مكتبة الألعاب</small></div>
+  <div id="lib" class="store">
+    <div id="store"><div id="storeTitle">🛍️ متجر الألعاب</div><div id="cats"></div></div>
+    <div id="catHead"></div>
+    <div id="deck"></div>
+    <div id="empty"></div>
+    <div id="hints"></div>
+  </div>
+  <div id="play"><iframe id="gf" allow="autoplay; gamepad"></iframe><div id="loading">جاري تحميل اللعبة…</div></div>
+  <div id="pill" title="اتصال اليد"><i id="net"></i><span class="k">اتصال اليد</span><b id="code">----</b></div>
+  <div id="gearBtn" title="الإعدادات">⚙</div>
+  <div id="storeBtn" title="متجر الألعاب">🛍️</div>
+  <div id="chips"></div>
+  <div id="host"></div>
+  <div id="lanStart"></div>
+  <div id="modal"><div class="box" id="box"></div></div>
+  <div id="toasts"></div>
+  <div id="rec" title="إيقاف التسجيل">● REC — إيقاف</div>
+</div>
+<div id="padWrap"><div id="padRoot"></div><button class="btn" id="padOut">فصل</button><div id="rotate">📱↻ دوّر الجوال بالعرض عشان تظهر اليد</div></div>
+<script>
+/* أسماء الأزرار — غيّر الأسماء هنا فقط (رقم الزر حسب معيار Gamepad القياسي) */
+var GL_NAMES = {
+  0:'P1', 1:'P2', 2:'P3', 3:'P4',        // أزرار الوجه (أسفل، يمين، يسار، أعلى)
+  4:'A1', 5:'B1', 6:'A2', 7:'B2',        // الكتف: يسار علوي، يمين علوي، يسار زناد، يمين زناد
+  8:'M1', 9:'M2',                        // قائمتان صغيرتان (يسار/يمين)
+  10:'S1', 11:'S2',                      // ضغط العصا اليسرى/اليمنى
+  12:'↑', 13:'↓', 14:'←', 15:'→',        // الاتجاهات
+  16:'H', 17:'TP'                        // الزر الرئيسي + لوحة اللمس
+};
+
+/* يد تحكم بشكل السوني (توزيع الأزرار نفسه) — مكوّن مشترك بين ملف المتصفح والتطبيق */
+var GLPad = (function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, cls, css, parent) {
+    var e = document.createElement(tag); if (cls) e.className = cls;
+    if (css) for (var k in css) e.style[k] = css[k];
+    if (parent) parent.appendChild(e); return e;
+  }
+  function mount(root, o) {
+    o = o || {};
+    var names = o.names || GL_NAMES;
+    root.classList.add('gp-root'); root.innerHTML = '';
+    var stage = el('div', 'gp-stage', null, root);
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'gp-body'); svg.setAttribute('viewBox', '0 0 1000 440');
+    svg.innerHTML =
+      '<defs><linearGradient id="gpg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2d3d"/><stop offset="1" stop-color="#12131b"/></linearGradient></defs>' +
+      '<path fill="url(#gpg)" stroke="#3d4260" stroke-width="3" d="M150 55C230 30 330 44 400 50L600 50C670 44 770 30 850 55C940 85 990 250 965 360C950 425 885 440 855 392L820 352Q500 420 180 352L145 392C115 440 50 425 35 360C10 250 60 85 150 55Z"/>';
+    stage.appendChild(svg);
+    el('div', 'gp-light', null, stage);
+
+    var down = {}, axes = [0, 0, 0, 0], axSched = false;
+    function press(i, p, node) {
+      if (!!down[i] === p) return; down[i] = p;
+      if (node) node.classList.toggle('on', p);
+      if (p && o.haptic !== false && navigator.vibrate) { try { navigator.vibrate(8); } catch (e) {} }
+      o.onBtn && o.onBtn(i, p);
+    }
+    function sendAxes() {
+      axSched = false; o.onAxes && o.onAxes(axes.slice());
+    }
+    function setAxes(a, b, c, d) {
+      axes = [a, b, c, d];
+      if (!axSched) { axSched = true; requestAnimationFrame(sendAxes); }
+    }
+    function bindBtn(node, i) {
+      var ids = {};
+      node.addEventListener('pointerdown', function (e) {
+        e.preventDefault(); try { node.setPointerCapture(e.pointerId); } catch (x) {}
+        ids[e.pointerId] = 1; press(i, true, node);
+      });
+      function up(e) { delete ids[e.pointerId]; if (!Object.keys(ids).length) press(i, false, node); }
+      node.addEventListener('pointerup', up); node.addEventListener('pointercancel', up);
+      node.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    }
+    function btn(i, x, y, w, h, cls, extra) {
+      var n = el('div', 'gp-b ' + cls + (extra ? ' ' + extra : ''), { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }, stage);
+      n.textContent = names[i]; n.dataset.i = i; bindBtn(n, i); return n;
+    }
+    // الأزناد والأكتاف
+    btn(6, 140, 0, 130, 36, 'gp-sh'); btn(4, 128, 38, 156, 26, 'gp-sh');
+    btn(7, 730, 0, 130, 36, 'gp-sh'); btn(5, 716, 38, 156, 26, 'gp-sh');
+    // الاتجاهات
+    var cx = 230, cy = 160;
+    el('div', 'gp-dp-hub', { left: cx - 27 + 'px', top: cy - 27 + 'px' }, stage);
+    btn(12, cx - 27, cy - 81, 54, 54, 'gp-dp'); btn(13, cx - 27, cy + 27, 54, 54, 'gp-dp');
+    btn(14, cx - 81, cy - 27, 54, 54, 'gp-dp'); btn(15, cx + 27, cy - 27, 54, 54, 'gp-dp');
+    // أزرار الوجه
+    var fx = 770, fy = 160;
+    btn(3, fx - 27, fy - 81, 54, 54, 'gp-round', 'gp-face-p4'); btn(0, fx - 27, fy + 27, 54, 54, 'gp-round', 'gp-face-p1');
+    btn(2, fx - 81, fy - 27, 54, 54, 'gp-round', 'gp-face-p3'); btn(1, fx + 27, fy - 27, 54, 54, 'gp-round', 'gp-face-p2');
+    // M1 / M2 / H
+    btn(8, 286, 92, 40, 20, 'gp-pill'); btn(9, 674, 92, 40, 20, 'gp-pill');
+    btn(16, 478, 292, 44, 44, 'gp-home');
+    // لوحة اللمس / فتحة الشاشة
+    var hole;
+    if (o.hole) {
+      hole = el('div', 'gp-hole', { left: '340px', top: '66px', width: '320px', height: '180px' }, stage);
+    } else {
+      hole = el('div', 'gp-hole tp', { left: '340px', top: '66px', width: '320px', height: '180px' }, stage);
+      hole.dataset.i = 17; bindBtn(hole, 17);
+    }
+    // العصيّان
+    function stick(scx, scy, ax, bi, label) {
+      var base = el('div', 'gp-stick', { left: scx - 55 + 'px', top: scy - 55 + 'px' }, stage);
+      var th = el('div', 'gp-thumb', null, base); th.textContent = label;
+      var pid = null, t0 = 0, maxd = 0, R = 38;
+      function move(e) {
+        var r = base.getBoundingClientRect(), s = r.width / 110;
+        var dx = (e.clientX - (r.left + r.width / 2)) / s, dy = (e.clientY - (r.top + r.height / 2)) / s;
+        var d = Math.hypot(dx, dy); if (d > R) { dx *= R / d; dy *= R / d; d = R; }
+        if (d > maxd) maxd = d;
+        th.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+        var vx = dx / R, vy = dy / R, m = Math.hypot(vx, vy);
+        if (m < 0.1) { vx = 0; vy = 0; }
+        var a = axes.slice(); a[ax] = vx; a[ax + 1] = vy; setAxes(a[0], a[1], a[2], a[3]);
+      }
+      base.addEventListener('pointerdown', function (e) {
+        e.preventDefault(); if (pid !== null) return; pid = e.pointerId;
+        try { base.setPointerCapture(pid); } catch (x) {} t0 = Date.now(); maxd = 0; move(e);
+      });
+      base.addEventListener('pointermove', function (e) { if (e.pointerId === pid) move(e); });
+      function end(e) {
+        if (e.pointerId !== pid) return; pid = null; th.style.transform = '';
+        var a = axes.slice(); a[ax] = 0; a[ax + 1] = 0; setAxes(a[0], a[1], a[2], a[3]);
+        if (Date.now() - t0 < 220 && maxd < 8) { press(bi, true, null); setTimeout(function () { press(bi, false, null); }, 90); }
+      }
+      base.addEventListener('pointerup', end); base.addEventListener('pointercancel', end);
+    }
+    stick(385, 335, 0, 10, names[10]); stick(615, 335, 2, 11, names[11]);
+
+    function layout() {
+      var W = root.clientWidth, H = root.clientHeight, s = Math.min(W / 1000, H / 440);
+      stage.style.transform = 'translate(' + (W - 1000 * s) / 2 + 'px,' + (H - 440 * s) / 2 + 'px) scale(' + s + ')';
+      if (o.onHole) { var r = hole.getBoundingClientRect(), rr = root.getBoundingClientRect(); o.onHole(r.left - rr.left, r.top - rr.top, r.width, r.height); }
+    }
+    window.addEventListener('resize', layout); layout();
+    setTimeout(layout, 60);
+    return { hole: hole, layout: layout, releaseAll: function () { for (var k in down) if (down[k]) press(+k, false, null); setAxes(0, 0, 0, 0); } };
+  }
+  return { mount: mount };
+})();
+
+(function(){
+'use strict';
+var AN = window.Android || null;
+var HDMI = /[?&]hdmi=1/.test(location.search);
+var LAN = !!window.GL_LAN;               // true = الصفحة مفتوحة من المتصفح عبر استضافة الجوال
+var HW = window.GigenWeb || null;        // السيرفر المحلي داخل التطبيق
+var $ = function(id){return document.getElementById(id);};
+var N = GL_NAMES;
+
+/* ---------- تحجيم المسرح 1280×720 ---------- */
+function fit(){
+  var s=Math.min(innerWidth/1280,innerHeight/720);
+  $('stage').style.transform='translate('+(innerWidth-1280*s)/2+'px,'+(innerHeight-720*s)/2+'px) scale('+s+')';
+}
+addEventListener('resize',fit); fit();
+
+/* ---------- أدوات ---------- */
+function toast(t){var d=document.createElement('div');d.className='toast';d.textContent=t;$('toasts').appendChild(d);setTimeout(function(){d.remove();},3200);}
+function rand4(){return String(Math.floor(1000+Math.random()*9000));}
+function hexToRgb(h){h=h.replace('#','');if(h.length===3)h=h.replace(/(.)/g,'$1$1');return [parseInt(h.substr(0,2),16),parseInt(h.substr(2,2),16),parseInt(h.substr(4,2),16)];}
+function mix(a,b,t){var x=hexToRgb(a),y=hexToRgb(b);return 'rgb('+x.map(function(v,i){return Math.round(v+(y[i]-v)*t);}).join(',')+')';}
+
+/* ---------- الأيدي الافتراضية (معيار Gamepad القياسي) ---------- */
+var SLOTS=4, sources={}, slotState=[];
+for(var s0=0;s0<SLOTS;s0++) slotState.push(null);
+function src(id,slot){ if(!sources[id]) sources[id]={slot:slot,b:new Array(18).fill(false),a:[0,0,0,0]}; return sources[id]; }
+function rebuild(){
+  var st=[];for(var i=0;i<SLOTS;i++)st.push(null);
+  Object.keys(sources).forEach(function(k){
+    var o=sources[k]; if(o.slot==null)return;
+    var t=st[o.slot]; if(!t){t=st[o.slot]={b:new Array(18).fill(false),a:[0,0,0,0]};}
+    for(var i=0;i<18;i++) if(o.b[i]) t.b[i]=true;
+    for(var j=0;j<4;j++) if(Math.abs(o.a[j])>Math.abs(t.a[j])) t.a[j]=o.a[j];
+  });
+  var prev=slotState; slotState=st;
+  for(var s=0;s<SLOTS;s++){ if(st[s]&&!prev[s]) fireConn(s,true); if(!st[s]&&prev[s]) fireConn(s,false); }
+}
+function padObj(s){
+  var t=slotState[s]; if(!t)return null;
+  return {id:'Gigen Lite Virtual Pad',index:s,connected:true,mapping:'standard',timestamp:performance.now(),
+    buttons:t.b.map(function(p){return {pressed:p,touched:p,value:p?1:0};}),axes:t.a.slice()};
+}
+function getPads(){var r=[];for(var i=0;i<SLOTS;i++)r.push(padObj(i));return r;}
+function fireConn(s,on){
+  var w=gf().contentWindow; if(!w||mode!=='play')return;
+  try{var e=new w.Event(on?'gamepadconnected':'gamepaddisconnected');
+    var g=padObj(s)||{id:'Gigen Lite Virtual Pad',index:s,connected:false,mapping:'standard',buttons:[],axes:[]};
+    Object.defineProperty(e,'gamepad',{value:g});w.dispatchEvent(e);}catch(x){}
+}
+function gf(){return $('gf');}
+
+/* ---------- حالة الواجهة ---------- */
+var mode='lib', view='store', curCat=null, catSel=0, moving=null, hosting=false, games=[], focus=0, modalKind=null, menuSel=0, pausedMenu=false, fs=false;
+
+/* ---------- اسم اللاعب: يُسجَّل مرة وحدة في النظام، وأي لعبة تقدر تستخدمه (GigenLite.name()) ---------- */
+var myName=null;
+try{myName=localStorage.getItem('gl-name');}catch(e){}
+function ensureName(){
+  if(myName)return;
+  openKeyboard({title:'أهلاً بك — اكتب اسمك',max:16},function(v){ if(v) GL.setName(v); });
+}
+
+/* ---------- كيبورد النظام الخاص (ما يستخدم كيبورد أندرويد) — تتحكم فيه نفس اليد ---------- */
+var KB_LAYERS={
+  ar:[['ض','ص','ث','ق','ف','غ','ع','ه','خ','ح','ج','د'],['ش','س','ي','ب','ل','ا','ت','ن','م','ك','ط'],['ئ','ء','ؤ','ر','لا','ى','ة','و','ز','ظ','ذ']],
+  en:[['Q','W','E','R','T','Y','U','I','O','P'],['A','S','D','F','G','H','J','K','L'],['Z','X','C','V','B','N','M']],
+  num:[['1','2','3','4','5','6','7','8','9','0'],['-','_','.',',','!','?','@','#','$','%']]
+};
+var kbOpen=false, kbLayer='ar', kbRow=0, kbCol=0, kbText='', kbMax=24, kbCb=null, kbTitle='', kbWasPlaying=false;
+function openKeyboard(opts,cb){
+  opts=opts||{};
+  kbTitle=opts.title||'اكتب'; kbText=String(opts.initial||''); kbMax=opts.max||24; kbCb=cb||null;
+  kbLayer=opts.layer||'ar'; kbRow=0; kbCol=0; kbOpen=true;
+  kbWasPlaying=(mode==='play');
+  if(kbWasPlaying){ try{gf().contentWindow.dispatchEvent(new Event('gigenlite-pause'));}catch(e){} }
+  modalKind='keyboard'; renderKb(); $('modal').classList.add('show');
+}
+function closeKeyboard(ok){
+  kbOpen=false; modalKind=null; $('modal').classList.remove('show');
+  if(kbWasPlaying){ try{gf().contentWindow.dispatchEvent(new Event('gigenlite-resume'));}catch(e){} }
+  var cb=kbCb; kbCb=null; var val=ok?kbText:null;
+  if(cb) cb(val);
+}
+function kbRows(){return KB_LAYERS[kbLayer];}
+function kbClampCol(){var r=kbRows()[kbRow]; if(kbCol>=r.length)kbCol=r.length-1; if(kbCol<0)kbCol=0;}
+function kbPressKey(){ var r=kbRows()[kbRow],ch=r&&r[kbCol]; if(ch&&kbText.length<kbMax){kbText+=ch; renderKb();} }
+function kbBackspace(){ kbText=kbText.slice(0,-1); renderKb(); }
+function kbSpace(){ if(kbText.length<kbMax){kbText+=' '; renderKb();} }
+function kbSwitchLayer(to){ kbLayer=to; kbRow=0; kbCol=0; renderKb(); }
+function kbNav(idx){
+  if(idx===12){ kbRow=(kbRow-1+kbRows().length)%kbRows().length; kbClampCol(); renderKb(); }
+  else if(idx===13){ kbRow=(kbRow+1)%kbRows().length; kbClampCol(); renderKb(); }
+  else if(idx===14){ var r=kbRows()[kbRow]; kbCol=(kbCol-1+r.length)%r.length; renderKb(); }
+  else if(idx===15){ var r2=kbRows()[kbRow]; kbCol=(kbCol+1)%r2.length; renderKb(); }
+  else if(idx===0) kbPressKey();
+  else if(idx===5) kbBackspace();
+  else if(idx===7) kbSpace();
+  else if(idx===4) kbSwitchLayer(kbLayer==='en'?'ar':'en');
+  else if(idx===6) kbSwitchLayer(kbLayer==='num'?'ar':'num');
+  else if(idx===8) closeKeyboard(true);
+  else if(idx===9||idx===16) closeKeyboard(false);
+}
+function renderKb(){
+  var b=$('box');
+  var disp = kbText.length ? esc(kbText) : '<span class="ph">'+esc(kbTitle)+'</span>';
+  var h='<h2>'+esc(kbTitle)+'</h2><div id="kbDisp">'+disp+'<span class="cur"></span></div><div id="kgrid">';
+  kbRows().forEach(function(row,ri){
+    h+='<div class="krow">';
+    row.forEach(function(ch,ci){
+      h+='<div class="kkey'+(ri===kbRow&&ci===kbCol?' sel':'')+'" data-r="'+ri+'" data-c="'+ci+'">'+esc(ch)+'</div>';
+    });
+    h+='</div>';
+  });
+  h+='</div><div id="kbHint"><span class="key">'+N[12]+N[13]+N[14]+N[15]+'</span>تحريك المؤشر الذهبي'+
+     ' <span class="key">'+N[0]+'</span>اختيار الحرف المحدد'+
+     ' <span class="key">'+N[5]+'</span>حذف <span class="key">'+N[7]+'</span>مسافة'+
+     ' <span class="key">'+N[4]+'</span>عربي/EN <span class="key">'+N[8]+'</span>تم</div>'+
+     '<div class="ktools">'+
+     '<button id="kbLang">'+(kbLayer==='en'?'🔤 عربي':'🔤 EN')+'</button>'+
+     '<button id="kbNum">'+(kbLayer==='num'?'🔤 حروف':'123')+'</button>'+
+     '<button id="kbSpace">␣ مسافة</button>'+
+     '<button id="kbBack">⌫ حذف</button>'+
+     '<button id="kbCancel">✕ إلغاء</button>'+
+     '<button id="kbGo" class="go">✓ تم</button>'+
+     '</div>';
+  b.className='box kbbox'; b.innerHTML=h;
+  Array.prototype.forEach.call(b.querySelectorAll('.kkey'),function(k){
+    k.onclick=function(){ kbRow=+k.dataset.r; kbCol=+k.dataset.c; kbPressKey(); };
+  });
+  $('kbLang').onclick=function(){ kbSwitchLayer(kbLayer==='en'?'ar':'en'); };
+  $('kbNum').onclick=function(){ kbSwitchLayer(kbLayer==='num'?'ar':'num'); };
+  $('kbSpace').onclick=kbSpace; $('kbBack').onclick=kbBackspace;
+  $('kbCancel').onclick=function(){closeKeyboard(false);};
+  $('kbGo').onclick=function(){closeKeyboard(true);};
+}
+function esc(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+
+/* ---------- الإعدادات: الساعة، الصوت، السطوع، اللغة، الأداء، معلومات النظام ---------- */
+var I18N={
+  ar:{nav:'تنقّل',play:'تشغيل',add:'إضافة',hand:'اتصال اليد',tvlink:'ربط تلفزيون (متصفح)',del:'حذف اللعبة',
+      resume:'▶ متابعة',settings:'⚙ الإعدادات',exitlib:'⌂ خروج للمكتبة',menu:'القائمة',
+      stitle:'⚙ الإعدادات',vol:'🔊 الصوت',bright:'💡 السطوع',lang:'🌐 اللغة',fs:'🖥️ ملء الشاشة',
+      perf:'⚡ تحسين الأداء',rec:'⏺️ تسجيل الشاشة',ping:'🏓 اختبار الاتصال',back:'↩ رجوع',on:'مفعّل',off:'متوقف',
+      battery:'🔋 البطارية',charging:'(يشحن)',chargeLeft:'متبقي للشحن الكامل',temp:'🌡️ الحرارة',
+      wifi:'📶 واي فاي',storage:'💾 التخزين',fps:'🎞️ الإطارات',free:'المتاح'},
+  en:{nav:'Navigate',play:'Play',add:'Add',hand:'Pad Link',tvlink:'Link TV (browser)',del:'Delete game',
+      resume:'▶ Resume',settings:'⚙ Settings',exitlib:'⌂ Exit to Library',menu:'Menu',
+      stitle:'⚙ Settings',vol:'🔊 Volume',bright:'💡 Brightness',lang:'🌐 Language',fs:'🖥️ Fullscreen',
+      perf:'⚡ Optimize Performance',rec:'⏺️ Screen Recording',ping:'🏓 Ping Test',back:'↩ Back',on:'On',off:'Off',
+      battery:'🔋 Battery',charging:'(charging)',chargeLeft:'until full',temp:'🌡️ Temp',
+      wifi:'📶 Wi-Fi',storage:'💾 Storage',fps:'🎞️ FPS',free:'free'}
+};
+var sysLang=null; try{sysLang=localStorage.getItem('gl-lang');}catch(e){} sysLang=sysLang||'ar';
+function T(k){return (I18N[sysLang]||I18N.ar)[k]||k;}
+
+var sysVol=100; try{var v0=localStorage.getItem('gl-vol'); if(v0!=null)sysVol=+v0;}catch(e){}
+var sysBright=100; try{var b0=localStorage.getItem('gl-bright'); if(b0!=null)sysBright=+b0;}catch(e){}
+function applyVol(){ gains.forEach(function(g){try{g.gain.value=sysVol/100;}catch(e){}}); try{localStorage.setItem('gl-vol',sysVol);}catch(e){} }
+function applyBright(){ if(AN&&AN.setBrightness)AN.setBrightness(Math.max(2,sysBright)/100); try{localStorage.setItem('gl-bright',sysBright);}catch(e){} }
+
+var fpsVal=0, fpsFrames=0, fpsT0=performance.now();
+(function fpsLoop(t){ fpsFrames++; if(t-fpsT0>=1000){ fpsVal=Math.round(fpsFrames*1000/(t-fpsT0)); fpsFrames=0; fpsT0=t; } requestAnimationFrame(fpsLoop); })(performance.now());
+
+var ST_ROWS=LAN?['vol','bright','lang','fs','perf','ping','back']:['vol','bright','lang','fs','perf','ping','rec','back'];
+var stSel=0, stTimer=null, pingVal=null, pingBusy=false;
+function openSettings(){
+  if(mode==='play'&&!pausedMenu){ try{gf().contentWindow.dispatchEvent(new Event('gigenlite-pause'));}catch(e){} pausedMenu=true; }
+  modalKind='settings'; stSel=0; var b=$('box'); b.className='box'; renderSettings(); b.scrollTop=0;
+  stTimer=setInterval(renderSettingsInfo,2000);
+  $('modal').classList.add('show');
+}
+function closeSettings(){
+  if(stTimer){clearInterval(stTimer);stTimer=null;}
+  if(pausedMenu){ try{gf().contentWindow.dispatchEvent(new Event('gigenlite-resume'));}catch(e){} pausedMenu=false; }
+  modalKind=null; $('modal').classList.remove('show');
+}
+function pingTest(){
+  if(pingBusy)return; pingBusy=true; pingVal='…';
+  var t0=performance.now();
+  fetch('https://www.gstatic.com/generate_204',{cache:'no-store',mode:'no-cors'}).then(function(){
+    pingVal=Math.round(performance.now()-t0)+' ms';
+  }).catch(function(){ pingVal=sysLang==='ar'?'تعذّر (لا إنترنت؟)':'failed (no internet?)'; })
+  .finally(function(){ pingBusy=false; renderSettingsInfo(); });
+}
+function renderSettings(){
+  var b=$('box'), rows=[
+    {k:'vol',label:T('vol'),val:sysVol+'%'},
+    {k:'bright',label:T('bright'),val:sysBright+'%'},
+    {k:'lang',label:T('lang'),val:sysLang==='ar'?'عربي':'English'},
+    {k:'fs',label:T('fs'),val:fullscreenState()?T('on'):T('off')},
+    {k:'perf',label:T('perf'),val:''},
+    {k:'ping',label:T('ping'),val:pingVal||'—'},
+    {k:'rec',label:T('rec'),val:recNow==='on'?T('on'):T('off')},
+    {k:'back',label:T('back'),val:''}
+  ].filter(function(r){return ST_ROWS.indexOf(r.k)>=0;});
+  var h='<h2>'+T('stitle')+'</h2><div id="clockBig"></div><div class="menu tight">';
+  rows.forEach(function(r,i){ h+='<div class="mi'+(i===stSel?' sel':'')+'" data-k="'+r.k+'">'+r.label+(r.val?'<b style="float:left;color:var(--gold)">'+r.val+'</b>':'')+'</div>'; });
+  h+='</div><div id="sysInfo" style="margin-top:14px;font-size:14px;color:var(--mute);text-align:right"></div>';
+  var top=b.scrollTop; b.innerHTML=h;
+  Array.prototype.forEach.call(b.querySelectorAll('.mi'),function(m,i){ m.onclick=function(){stSel=i;stAct();}; });
+  tickClock(); renderSettingsInfo();
+  b.scrollTop=top; keepVisible(b);
+}
+/* يسحب النافذة تلقائياً عشان الاختيار المحدد باليد يبان دائماً */
+function keepVisible(b){
+  var m=b.querySelectorAll('.mi'), i=-1;
+  for(var k=0;k<m.length;k++) if(m[k].classList.contains('sel')) i=k;
+  if(i<0)return;
+  if(i===0){b.scrollTop=0;return;}
+  if(i===m.length-1){b.scrollTop=b.scrollHeight;return;}
+  var br=b.getBoundingClientRect(), r=m[i].getBoundingClientRect(), sc=br.height/b.offsetHeight||1;
+  if(r.bottom>br.bottom-12*sc) b.scrollTop+=(r.bottom-br.bottom)/sc+12;
+  else if(r.top<br.top+12*sc) b.scrollTop-=(br.top-r.top)/sc+12;
+}
+function fullscreenState(){ return !!fs; }
+function tickClock(){
+  var c=$('clockBig'); if(!c)return;
+  var d=new Date();
+  c.style.cssText='text-align:center;font-size:40px;font-weight:900;color:var(--gold);letter-spacing:2px;margin-bottom:10px;font-variant-numeric:tabular-nums';
+  c.textContent=d.toLocaleTimeString(sysLang==='ar'?'ar-SA':'en-US',{hour:'2-digit',minute:'2-digit'})+' • '+d.toLocaleDateString(sysLang==='ar'?'ar-SA':'en-US');
+}
+function renderSettingsInfo(){
+  if(modalKind!=='settings')return;
+  tickClock();
+  var el=$('sysInfo'); if(!el)return;
+  var lines=[T('fps')+': '+fpsVal];
+  if(AN&&AN.getSystemInfo){
+    try{
+      var s=JSON.parse(AN.getSystemInfo());
+      var bt=T('battery')+': '+(s.battery>=0?s.battery+'%':'—')+(s.charging?' '+T('charging'):'');
+      if(s.charging&&s.chargeMinutes) bt+=' — '+Math.round(s.chargeMinutes)+'د '+T('chargeLeft');
+      lines.push(bt);
+      if(s.tempC!=null) lines.push(T('temp')+': '+s.tempC.toFixed(1)+'°C');
+      lines.push(T('wifi')+': '+(s.wifiConnected?('📶'.repeat(Math.max(1,s.wifiLevel||1))):'—'));
+      if(s.gamesMB!=null) lines.push(T('storage')+': '+s.gamesMB+'MB ('+s.freeMB+'MB '+T('free')+')');
+    }catch(e){}
+  }
+  el.innerHTML=lines.join(' &nbsp;|&nbsp; ');
+}
+function stMove(d){ stSel=(stSel+d+ST_ROWS.length)%ST_ROWS.length; renderSettings(); }
+function stAdjust(d){
+  var k=ST_ROWS[stSel];
+  if(k==='vol'){ sysVol=Math.max(0,Math.min(100,sysVol+d*5)); applyVol(); renderSettings(); }
+  else if(k==='bright'){ sysBright=Math.max(2,Math.min(100,sysBright+d*5)); applyBright(); renderSettings(); }
+}
+function stAct(){
+  var k=ST_ROWS[stSel];
+  if(k==='lang'){ sysLang=sysLang==='ar'?'en':'ar'; try{localStorage.setItem('gl-lang',sysLang);}catch(e){} document.documentElement.setAttribute('dir',sysLang==='ar'?'rtl':'ltr'); renderStore(); renderHints(); renderSettings(); }
+  else if(k==='fs'){ fs=!fs; if(AN&&AN.setFullscreen)AN.setFullscreen(fs); renderSettings(); }
+  else if(k==='perf'){ if(AN&&AN.optimizePerformance)AN.optimizePerformance(); else toast('—'); }
+  else if(k==='ping'){ pingTest(); renderSettings(); }
+  else if(k==='rec'){ toggleRec(); }
+  else if(k==='back'){ closeSettings(); }
+}
+function settingsNav(idx){
+  if(idx===12)stMove(-1); else if(idx===13)stMove(1);
+  else if(idx===14)stAdjust(-1); else if(idx===15)stAdjust(1);
+  else if(idx===0)stAct();
+  else if(idx===1||idx===9||idx===16)closeSettings();
+}
+
+/* ---------- تسجيل الشاشة (أصلي عبر GigenWeb) ---------- */
+var recNow='off', recTimer=null;
+function toggleRec(){
+  if(!HW||!HW.recStart){ toast('تسجيل الشاشة يحتاج تركيب ملفات الأندرويد (آخر هذا الملف)'); return; }
+  if(recNow==='on') HW.recStop();
+  else { closeSettings(); HW.recStart(); }
+  watchRec();
+}
+function watchRec(){ if(!recTimer) recTimer=setInterval(pollRec,700); }
+function pollRec(){
+  var s=String(HW.recState()), was=recNow; recNow=s;
+  $('rec').style.display=s==='on'?'flex':'none';
+  if(s!==was){
+    if(s==='on') toast('⏺️ بدأ التسجيل');
+    else if(s==='error') toast('تعذّر تسجيل الشاشة');
+    else if(s==='off'&&was==='on') toast('✅ انحفظ التسجيل (Movies/GigenLite)');
+    if(modalKind==='settings') renderSettings();
+  }
+  if(s==='off'||s==='error'){ clearInterval(recTimer); recTimer=null; }
+}
+
+/* ---------- متجر الألعاب: أقسام. الألعاب ما تظهر كلها، كل لعبة داخل قسمها ---------- */
+var CATS=[
+ ['adventure','مغامرة','Adventure','🗺️','#2fae6b'],['racing','سباق','Racing','🏁','#e8503a'],['cars','سيارات','Cars','🚗','#3a82e8'],
+ ['action','أكشن','Action','💥','#f08a24'],['fighting','قتال','Fighting','🥊','#d63a5a'],['shooting','تصويب','Shooting','🎯','#b8442e'],
+ ['sports','رياضة','Sports','🏀','#e0a020'],['football','كرة قدم','Football','⚽','#27a844'],['puzzle','ألغاز','Puzzle','🧩','#8a54e0'],
+ ['brain','ذكاء','Brain','🧠','#d65ab4'],['strategy','استراتيجية','Strategy','♟️','#6a74c8'],['simulation','محاكاة','Simulation','✈️','#2aa9c0'],
+ ['horror','رعب','Horror','👻','#7a2f8f'],['kids','أطفال','Kids','🧸','#f0a0c0'],['education','تعليمية','Education','📚','#4aa0a0'],
+ ['arcade','أركيد','Arcade','👾','#6b3df0'],['board','ورق ولوحية','Board','🃏','#a6782a'],['other','أخرى','Other','🎮','#8d88a6']
+];
+function catById(id){for(var i=0;i<CATS.length;i++)if(CATS[i][0]===id)return CATS[i];return null;}
+function catName(c){return sysLang==='ar'?c[1]:c[2];}
+function matchCat(v){
+  v=String(v||'').trim().toLowerCase(); if(!v)return null;
+  for(var i=0;i<CATS.length;i++){var c=CATS[i]; if(v===c[0]||v===c[1]||v===c[2].toLowerCase()||v==='ال'+c[1])return c[0];}
+  return null;
+}
+function load(k){try{return JSON.parse(localStorage.getItem(k))||{};}catch(e){return {};}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+var catManual=load('gl-cat-manual'), catAuto=load('gl-cat-auto'), metaCache={};
+/* ترتيب تحديد القسم: نقل يدوي ← سطر gigen-category ← القسم اللي أُضيفت منه ← نوع اللعبة ← أخرى */
+function resolveCat(g){
+  var m=metaCache[g.id]||{};
+  return matchCat(catManual[g.id])||matchCat(m.category)||matchCat(catAuto[g.id])||matchCat(g.category)||matchCat(g.genre)||'other';
+}
+function readMeta(html){
+  var d=new DOMParser().parseFromString(html,'text/html'), o={};
+  ['category','title','desc','icon','color','players'].forEach(function(k){
+    var e=d.querySelector('meta[name="gigen-'+k+'"]'); if(e&&e.getAttribute('content'))o[k]=e.getAttribute('content').trim();
+  });
+  if(o.color&&!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(o.color))delete o.color;
+  return o;
+}
+function applyMeta(g){
+  var m=metaCache[g.id]||{};
+  ['title','desc','icon','color','players'].forEach(function(k){if(m[k])g[k]=m[k];});
+  g.cat=resolveCat(g);
+}
+function catGames(id){return games.filter(function(g){return g.cat===id;});}
+function renderStore(){
+  var h='';
+  CATS.forEach(function(c,i){
+    var n=catGames(c[0]).length;
+    h+='<div class="cat'+(i===catSel?' sel':'')+'" style="--c:'+c[4]+'" data-i="'+i+'"><i>'+c[3]+'</i><b>'+catName(c)+'</b><span>'+(n?(sysLang==='ar'?'الألعاب: ':'Games: ')+n:(sysLang==='ar'?'فارغ':'Empty'))+'</span></div>';
+  });
+  $('cats').innerHTML=h;
+  $('storeTitle').textContent=moving?'اختر القسم الجديد للعبة «'+moving.title+'»':(sysLang==='ar'?'🛍️ متجر الألعاب':'🛍️ Game Store');
+  Array.prototype.forEach.call($('cats').children,function(el,i){el.onclick=function(){catSel=i;openCat();};});
+  if(view==='store')$('bg').style.setProperty('--glow',CATS[catSel][4]);
+}
+function showStore(){view='store';curCat=null;$('lib').classList.add('store');renderStore();renderHints();}
+function openCat(){
+  var c=CATS[catSel];
+  if(moving){catManual[moving.id]=c[0];save('gl-cat-manual',catManual);moving.cat=c[0];moving=null;publish();}
+  view='cat';curCat=c[0];focus=0;$('lib').classList.remove('store');
+  $('catHead').textContent=c[3]+' '+catName(c);
+  renderDeck();
+}
+function storeNav(idx){
+  var n=CATS.length;
+  if(idx===14)catSel=(catSel+1)%n;
+  else if(idx===15)catSel=(catSel+n-1)%n;
+  else if(idx===13)catSel=(catSel+6)%n;
+  else if(idx===12)catSel=(catSel+n-6)%n;
+  else if(idx===0)return openCat();
+  else if(idx===1&&moving){moving=null;}
+  else return commonNav(idx);
+  renderStore();renderHints();
+}
+function commonNav(idx){
+  if(idx===8)openModal('room');
+  else if(idx===16)openSettings();
+  else if(idx===3)startHosting();
+}
+function moveGame(){
+  var g=allItems()[focus]; if(!g||g.add||LAN)return;
+  moving=g; showStore();
+}
+
+/* تسعير لعبة (ألعابك المضافة فقط) — عدد فقط عبر كيبورد النظام */
+function priceGame(){
+  var g=allItems()[focus]; if(!g||g.add||!g.user)return;
+  openKeyboard({title:'سعر «'+g.title+'» بالريال — اتركه فاضي = مجانية',max:6,layer:'num',initial:g.price?String(g.price):''},function(v){
+    if(v===null)return;
+    var n=parseFloat((v||'').replace(/[^0-9.]/g,''))||0;
+    if(AN&&AN.setPrice)AN.setPrice(g.id,n);
+    g.price=n>0?n:null; loadGames();
+  });
+}
+
+function setBtn(id,idx,p,slot){
+  if(hosting&&(id==='local'||id==='kbd')){ HW.send(JSON.stringify({t:'b',i:idx,p:p})); return; }  // ضغطة فقط، المعالجة على المتصفح
+  var o=src(id,slot); if(o.b[idx]===p)return; o.b[idx]=p; rebuild();
+  if(p) nav(idx);
+}
+function setAxes(id,a,slot){
+  if(hosting&&(id==='local'||id==='kbd')){ HW.send(JSON.stringify({t:'a',a:a})); return; }
+  var o=src(id,slot);o.a=a.slice();rebuild();
+}
+
+/* ---------- المكتبة ---------- */
+function allItems(){var l=catGames(curCat);return LAN?l:l.concat([{id:'__add',add:true}]);}
+function mk(cls,parent,txt){var e=document.createElement('div');e.className=cls;if(txt!=null)e.textContent=txt;if(parent)parent.appendChild(e);return e;}
+function renderDeck(){
+  var deck=$('deck'); deck.innerHTML='';
+  var items=allItems();
+  items.forEach(function(g,i){
+    var c=mk('card'+(g.add?' add':''),deck); c.dataset.i=i;
+    var fr=mk('frame',c), face=mk('face',fr);
+    if(g.add){
+      mk('plus',face,'+'); mk('',face).outerHTML='<h3>إضافة لعبة</h3>';
+      var p=document.createElement('p');p.textContent='اختر ملف لعبة (HTML) من جوالك وبتنضاف في هذا القسم.';face.appendChild(p);
+    }else{
+      var col=g.color||'#e8c15a';
+      c.style.setProperty('--c1',mix(col,'#ffffff',.15));c.style.setProperty('--c2',mix(col,'#000000',.55));c.style.setProperty('--c3',mix(col,'#000000',.85));
+      var art=mk('art',face); mk('gem',art);
+      mk('genre',art,g.genre||'لعبة'); mk('pips',art,'👥 '+(g.players||'1'));
+      if(g.price) mk('price-tag',art,'💰 '+g.price+' ر.س');
+      mk('ico',art,g.icon||'🎮');
+      var pl=mk('plate',face); mk('',pl).outerHTML='<h3></h3>'; pl.firstChild.textContent=g.title;
+      var d=document.createElement('p');d.textContent=g.desc||'';pl.appendChild(d);
+    }
+    ['tl','tr','bl','br'].forEach(function(k){mk('corner '+k,face);});
+    mk('shine',face);
+    c.addEventListener('click',function(){ if(focus===i) activate(); else {focus=i;layoutDeck();} });
+  });
+  var none=!catGames(curCat).length;
+  $('empty').style.display=none&&LAN?'block':'none';
+  $('empty').textContent='هذا القسم فارغ — أضف الألعاب من تطبيق الجوال.';
+  if(focus>=items.length)focus=Math.max(0,items.length-1);
+  layoutDeck();
+}
+function layoutDeck(){
+  var cs=$('deck').children;
+  for(var i=0;i<cs.length;i++){
+    var off=i-focus, a=Math.abs(off), c=cs[i];
+    var x=-off*255, sc=off===0?1:(a===1?.8:.66);
+    c.style.transform='translateX('+x+'px) scale('+sc+')';
+    c.style.zIndex=String(100-a);
+    c.style.opacity=a>3?0:(off===0?1:Math.max(.25,.75-a*.2));
+    c.style.pointerEvents=a>3?'none':'auto';
+    var was=c.classList.contains('focus'); c.classList.toggle('focus',off===0);
+    if(off===0&&!was){var sh=c.querySelector('.shine');sh.style.animation='none';void sh.offsetWidth;sh.style.animation='';}
+  }
+  var g=allItems()[focus];
+  $('bg').style.setProperty('--glow',(g&&g.color)||(catById(curCat)||CATS[0])[4]);
+  renderHints();
+}
+function hint(k,t){return '<div class="hint"><span class="key">'+k+'</span>'+t+'</div>';}
+function renderHints(){
+  var store=view==='store', g=store?null:allItems()[focus];
+  var h='<div class="hint"><span class="key">'+N[14]+'</span><span class="key">'+N[15]+'</span>'+T('nav')+'</div>';
+  if(store) h+=hint(N[0],moving?'نقل هنا':'فتح القسم')+(moving?hint(N[1],'إلغاء'):'');
+  else { if(g)h+=hint(N[0],g.add?T('add'):T('play')); h+=hint(N[1],'رجوع للمتجر'); }
+  h+=hint(N[8],T('hand'))+hint(N[16],T('settings'));
+  if(canHost()) h+=hint(N[3],'🌐 المتصفح');
+  if(g&&!g.add&&!LAN) h+=hint(N[2],'نقل لقسم');
+  if(g&&g.user){ h+=hint(N[9],T('del')); h+=hint(N[7],'💰 السعر'); }
+  $('hints').innerHTML=h;
+}
+
+/* ---------- تشغيل لعبة (الجوال يعالج، العارض يستقبل صورة فقط) ---------- */
+var SHIM = '<script>(function(){var P=parent.__GL;'+
+ 'try{navigator.getGamepads=function(){return P.getPads();};}catch(e){}'+
+ 'window.GigenLite={players:function(){return P.getPads().filter(Boolean).length;},exit:function(){P.exitGame();},vibrate:function(ms){P.vibrate(ms);},name:function(){return P.name();},keyboard:function(opts,cb){return P.keyboard(opts,cb);},price:function(){return P.gamePrice();}};'+
+ 'var AC=window.AudioContext||window.webkitAudioContext;if(AC){var oc=AudioNode.prototype.connect,od=AudioNode.prototype.disconnect;'+
+ 'function out(c){if(!c.__glOut){var g=c.createGain();oc.call(g,c.destination);c.__glOut=g;P.registerGain(g);}return c.__glOut;}'+
+ 'AudioNode.prototype.connect=function(t){var a=arguments;if(t&&t.constructor&&t.constructor.name==="AudioDestinationNode"&&this.context===t.context){a=[out(this.context)].concat([].slice.call(arguments,1));}return oc.apply(this,a);};'+
+ 'AudioNode.prototype.disconnect=function(t){var a=arguments;if(t&&t.constructor&&t.constructor.name==="AudioDestinationNode"&&this.context.__glOut){a=[this.context.__glOut].concat([].slice.call(arguments,1));}return od.apply(this,a);};}'+
+ '})();<\/script>';
+function inject(html){
+  var m=html.match(/<head[^>]*>/i)||html.match(/<html[^>]*>/i)||html.match(/<!doctype[^>]*>/i);
+  if(m){var i=m.index+m[0].length;return html.slice(0,i)+SHIM+html.slice(i);}
+  return SHIM+html;
+}
+var gains=[];
+function launch(g){
+  if(mode==='play')return;
+  mode='play'; document.body.classList.add('playing'); $('loading').style.display='flex'; $('loading').textContent='جاري تحميل '+g.title+'…';
+  current=g; gains=[];
+  fetch(g.url).then(function(r){if(!r.ok)throw new Error(r.status);return r.text();}).then(function(html){
+    if(mode!=='play')return;
+    gf().onload=function(){ $('loading').style.display='none'; onGameLoaded(); };
+    gf().srcdoc=inject(html);
+  }).catch(function(e){toast('تعذّر فتح اللعبة');exitGame();});
+}
+var current=null;
+function exitGame(){
+  if(stTimer){clearInterval(stTimer);stTimer=null;} closeModal();
+  gf().onload=null; gf().srcdoc=''; $('loading').style.display='none';
+  mode='lib'; document.body.classList.remove('playing'); current=null; pausedMenu=false;
+  Object.keys(sources).forEach(function(k){ if(k!=='kbd'||true){ sources[k].b.fill(false); sources[k].a=[0,0,0,0]; } }); rebuild();
+}
+function onGameLoaded(){
+  // اعطِ اللعبة علم الأيدي الموجودة
+  for(var s=0;s<SLOTS;s++) if(slotState[s]) fireConn(s,true);
+}
+
+/* ---------- النوافذ والقوائم ---------- */
+function openModal(kind){
+  modalKind=kind; var b=$('box'); b.className='box';
+  if(kind==='room'){
+    b.innerHTML='<h2>رمز اتصال اليد</h2><div class="big">'+(room||'----')+'</div><p>للجوال الثاني: افتح رابط الاستضافة (زر 🌐 المتصفح) ← «يد تحكم» ← اكتب هذا الرمز.<br>اليد اللي بالتطبيق تشتغل بدون رمز.</p>';
+  }else if(kind==='pause'){
+    pausedMenu=true; menuSel=0; try{gf().contentWindow.dispatchEvent(new Event('gigenlite-pause'));}catch(e){}
+    b.innerHTML='<h2>'+T('menu')+'</h2><div class="menu"><div class="mi sel" data-k="resume">'+T('resume')+'</div><div class="mi" data-k="room">🔑 '+T('hand')+': '+(room||'----')+'</div><div class="mi" data-k="settings">'+T('settings')+'</div><div class="mi" data-k="exit">'+T('exitlib')+'</div></div>';
+    Array.prototype.forEach.call(b.querySelectorAll('.mi'),function(m,i){m.onclick=function(){menuSel=i;menuAct();};});
+  }
+  $('modal').classList.add('show');
+}
+function closeModal(){if(pausedMenu){try{gf().contentWindow.dispatchEvent(new Event('gigenlite-resume'));}catch(e){}}modalKind=null;pausedMenu=false;$('modal').classList.remove('show');}
+function menuAct(){
+  var k=$('box').querySelectorAll('.mi')[menuSel].dataset.k;
+  if(k==='resume')closeModal();
+  else if(k==='room')openModal('room');
+  else if(k==='settings'){ modalKind='settings'; stSel=0; var b=$('box'); b.className='box'; renderSettings(); stTimer=setInterval(renderSettingsInfo,2000); }
+  else if(k==='exit')exitGame();
+}
+function menuMove(d){
+  var m=$('box').querySelectorAll('.mi'); if(!m.length)return;
+  menuSel=(menuSel+d+m.length)%m.length; Array.prototype.forEach.call(m,function(x,i){x.classList.toggle('sel',i===menuSel);}); keepVisible($('box'));
+}
+$('pill').onclick=function(){ if(!modalKind) openModal('room'); else closeModal(); };
+$('gearBtn').onclick=function(){ if(!modalKind) openSettings(); else if(modalKind==='settings') closeSettings(); };
+$('storeBtn').onclick=function(){ if(!modalKind&&mode==='lib'){moving=null;showStore();} };
+$('modal').onclick=function(e){ if(e.target===$('modal')&&modalKind==='room')closeModal(); };
+
+function activate(){
+  var g=allItems()[focus]; if(!g)return;
+  if(g.add){
+    if(AN&&AN.importGame){ save('gl-pending',{cat:curCat,known:games.map(function(x){return x.id;})}); AN.importGame(); }
+    else toast('الإضافة متوفرة داخل التطبيق فقط');
+  } else launch(g);
+}
+/* تنقّل الأزرار (حافة الضغط فقط) */
+function nav(idx){
+  if(modalKind==='keyboard'){ kbNav(idx); return; }
+  if(modalKind==='settings'){ settingsNav(idx); return; }
+  if(modalKind==='room'){ if(idx===0||idx===1||idx===16||idx===8||idx===9)closeModal(); return; }
+  if(modalKind==='pause'){
+    if(idx===12)menuMove(-1);else if(idx===13)menuMove(1);else if(idx===0)menuAct();else if(idx===1||idx===9)closeModal();else if(idx===16)openSettings();
+    return;
+  }
+  if(mode==='play'){ if(idx===9)openModal('pause'); else if(idx===16)openSettings(); return; }
+  if(view==='store'){ storeNav(idx); return; }
+  if(idx===14||idx===13){ if(focus<allItems().length-1){focus++;layoutDeck();} }
+  else if(idx===15||idx===12){ if(focus>0){focus--;layoutDeck();} }
+  else if(idx===0)activate();
+  else if(idx===1||idx===6)showStore();
+  else if(idx===2)moveGame();
+  else if(idx===7)priceGame();
+  else if(idx===9){var g=allItems()[focus]; if(g&&g.user&&AN&&AN.deleteGame)AN.deleteGame(g.id);}
+  else commonNav(idx);
+}
+function back(){
+  if(hosting){stopHosting();return true;}
+  if(modalKind==='keyboard'){closeKeyboard(false);return true;}
+  if(modalKind==='settings'){closeSettings();return true;}
+  if(modalKind){closeModal();return true;}
+  if(mode==='play'){openModal('pause');return true;}
+  if(view==='cat'||moving){moving=null;showStore();return true;}
+  return false;
+}
+
+/* ---------- الألعاب: من التطبيق، أو من استضافة الجوال إذا كنا في المتصفح ---------- */
+var loadSeq=0;
+function refreshView(){ if(view==='store'){renderStore();renderHints();} else renderDeck(); }
+function loadGames(){
+  var seq=++loadSeq;
+  var done=function(arr){
+    if(seq!==loadSeq)return;
+    games=arr||[];
+    if(LAN){ games.forEach(function(g){g.cat=matchCat(g.cat)||'other';}); refreshView(); return; }
+    var p=load('gl-pending');
+    if(p.cat){
+      var fresh=games.filter(function(g){return p.known.indexOf(g.id)<0;});
+      if(fresh.length){fresh.forEach(function(g){catAuto[g.id]=p.cat;});save('gl-cat-auto',catAuto);save('gl-pending',{});}
+    }
+    games.forEach(applyMeta); refreshView();
+    Promise.all(games.map(function(g){
+      return fetch(g.url).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(h){metaCache[g.id]=readMeta(h);g.html=h;}).catch(function(){});
+    })).then(function(){ if(seq!==loadSeq)return; games.forEach(applyMeta); refreshView(); publish(); });
+  };
+  if(LAN) fetch('/api/library',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){ if(d.code){room=d.code;$('code').textContent=room;$('pill').style.display='';} done(d.games); }).catch(function(){toast('تعذّر جلب الألعاب من الجوال');});
+  else if(AN&&AN.getGames){ try{done(JSON.parse(AN.getGames()));}catch(e){done([]);} }
+  else fetch('games/index.json').then(function(r){return r.json();}).then(done).catch(function(){done([]);});
+}
+
+/* ---------- استضافة محلية (التطبيق): المتصفح يشغّل ويعالج، والجوال يرسل ضغطات فقط. بدون فيديو ---------- */
+var hostTimer=null;
+function canHost(){return !LAN&&!HDMI&&!!(HW||AN);}
+function publish(){
+  if(!hosting)return;
+  var lib=games.filter(function(g){return g.html;}).map(function(g){
+    HW.putGame(String(g.id),g.html);
+    return {id:g.id,title:g.title,desc:g.desc,genre:g.genre,players:g.players,color:g.color,icon:g.icon,price:g.price,cat:g.cat,url:'/game/'+encodeURIComponent(g.id)};
+  });
+  HW.setLibrary(JSON.stringify({code:room,games:lib})); HW.send('{"t":"lib"}');
+}
+function startHosting(){
+  if(!canHost()||hosting)return;
+  if(!HW){toast('زر المتصفح يحتاج تركيب ملف السيرفر (GigenWeb) داخل التطبيق');return;}
+  if(mode==='play')exitGame();
+  var info; try{info=JSON.parse(HW.start(room));}catch(e){info={ok:false};}
+  if(!info.ok){toast('تعذّر تشغيل الاستضافة');return;}
+  closeModal();
+  Object.keys(sources).forEach(function(k){sources[k].b.fill(false);sources[k].a=[0,0,0,0];}); rebuild();
+  hosting=true; publish();
+  var u=info.urls||[], h='<h2>🌐 المتصفح</h2>';
+  if(u.length){
+    h+='<p>افتح هذا الرابط في متصفح التلفزيون أو أي جهاز على <b>نفس الشبكة</b>:</p><div class="url">'+esc(u[0])+'</div>';
+    u.slice(1,3).forEach(function(x){h+='<div class="url alt">'+esc(x)+'</div>';});
+  } else h+='<p>ما لقيت عنوان شبكة. شبّك على الواي فاي أو شغّل نقطة الاتصال، ثم أوقف الاستضافة وشغّلها من جديد.</p>';
+  h+='<p>رمز اتصال اليد (للجوال الثاني): <b style="color:var(--gold);font-size:28px;letter-spacing:5px">'+room+'</b></p>'+
+     '<p id="hostState">…</p><p>جهاز المتصفح هو اللي يشغّل اللعبة ويعالجها، وهذا الجوال صار يد تحكم.<br>خلّ التطبيق مفتوح قدامك.</p>'+
+     '<button class="btn" id="hostStop">إيقاف الاستضافة</button>';
+  $('host').innerHTML=h; $('host').classList.add('show'); $('hostStop').onclick=stopHosting;
+  var tick=function(){try{var s=JSON.parse(HW.status());$('hostState').textContent='📺 شاشات متصلة: '+s.screens+'  •  🎮 جوالات تحكم: '+s.pads;}catch(e){}};
+  tick(); hostTimer=setInterval(tick,1000); updateChips();
+}
+function stopHosting(){
+  if(!hosting)return;
+  hosting=false; clearInterval(hostTimer); try{HW.stop();}catch(e){}
+  $('host').classList.remove('show'); updateChips();
+}
+
+/* ---------- المتصفح: شاشة تشغّل الألعاب ---------- */
+function wsUrl(q){return 'ws://'+location.host+'/ws?'+q;}
+function setNet(s){var n=$('net');n.className=s;n.title=s;}
+function startScreen(){
+  $('lanStart').classList.remove('show');
+  src('local',0); src('r:app',0); rebuild(); loadGames(); setTimeout(ensureName,400); connectScreen();
+}
+function connectScreen(){
+  var ws=new WebSocket(wsUrl('role=screen'));
+  ws.onopen=function(){setNet('ready');loadGames();};
+  ws.onmessage=function(e){
+    var d; try{d=JSON.parse(e.data);}catch(x){return;}
+    var m=d.m; if(!m)return;
+    var id='r:'+d.from;
+    if(d.from==='app'){
+      if(m.t==='lib'){loadGames();return;}
+    } else if(m.t==='peer'){
+      var used={0:1};Object.keys(sources).forEach(function(k){if(k.indexOf('r:')===0&&k!==id)used[sources[k].slot]=1;});
+      var s=m.slot; if(s==null){for(s=1;s<SLOTS-1&&used[s];s++);}
+      src(id,s).slot=s; rebuild(); ws.send(d.from+'|'+JSON.stringify({t:'welcome',slot:s})); toast('🎮 متحكم متصل — لاعب '+(s+1)); updateChips(); return;
+    } else if(m.t==='gone'){ if(sources[id]){delete sources[id];rebuild();toast('المتحكم انفصل');updateChips();} return; }
+    var o=sources[id]; if(!o)return;
+    if(m.t==='b'&&m.i>=0&&m.i<18)setBtn(id,m.i,!!m.p,o.slot);
+    else if(m.t==='a'&&m.a&&m.a.length===4)setAxes(id,m.a.map(Number),o.slot);
+  };
+  ws.onclose=function(){
+    setNet('error');
+    Object.keys(sources).forEach(function(k){sources[k].b.fill(false);sources[k].a=[0,0,0,0];if(k.indexOf('r:c')===0)delete sources[k];}); rebuild(); updateChips();
+    setTimeout(connectScreen,2000);
+  };
+}
+
+/* ---------- المتصفح: جوال ثاني كيد تحكم ---------- */
+var padWs=null, pad=null, padRetry=null;
+function padSend(o){if(padWs&&padWs.readyState===1)padWs.send(JSON.stringify(o));}
+function padJoin(code,slot){
+  var st=$('joinStatus'), joined=false, denied=false;
+  clearTimeout(padRetry);
+  var ws=new WebSocket(wsUrl('role=pad&code='+code+(slot===''?'':'&slot='+slot))); padWs=ws;
+  ws.onopen=function(){
+    // ننتظر لحظة: لو الرمز غلط يوصل رفض
+    setTimeout(function(){ if(padWs===ws&&ws.readyState===1&&!denied){joined=true;openPad();} },300);
+  };
+  ws.onmessage=function(e){
+    var m; try{m=JSON.parse(e.data);}catch(x){return;}
+    if(m.t==='deny'){denied=true;st.textContent='⚠️ الرمز غير صحيح';$('padWrap').classList.remove('show');}
+    else if(m.t==='welcome'){ if(!$('padInfo'))openPad(); joined=true; $('padInfo').innerHTML='<b>لاعب '+(m.slot+1)+'</b>متصل'; }
+  };
+  ws.onclose=function(){
+    if(padWs!==ws||denied)return;
+    if(pad)pad.releaseAll();
+    st.textContent='⚠️ انقطع الاتصال… أعيد المحاولة'; if($('padInfo'))$('padInfo').innerHTML='<b>⚠️</b>انقطع';
+    padRetry=setTimeout(function(){padJoin(code,slot);},2000);
+  };
+}
+function openPad(){
+  if($('padWrap').classList.contains('show')&&$('padInfo')&&$('padInfo').textContent.indexOf('انقطع')<0)return;
+  $('padWrap').classList.add('show');
+  pad=GLPad.mount($('padRoot'),{onBtn:function(i,p){padSend({t:'b',i:i,p:p});},onAxes:function(a){padSend({t:'a',a:a});}});
+  pad.hole.innerHTML='<div id="padInfo"><b>…</b>متصل</div><div style="font-size:12px;opacity:.7">لوحة اللمس '+N[17]+'</div>';
+  $('joinStatus').textContent='';
+}
+function lanChooser(){
+  var el=$('lanStart'); el.classList.add('show');
+  el.innerHTML='<h2>جيرين لايت</h2><p>اختر دور هذا الجهاز</p><button class="btn go" id="asScreen">📺 شاشة (تشغّل الألعاب على هذا الجهاز)</button><button class="btn" id="asPad">🎮 يد تحكم</button>';
+  $('asScreen').onclick=startScreen; $('asScreen').focus();
+  $('asPad').onclick=function(){
+    // شاشة الإدخال خارج المسرح المصغّر عشان تكون واضحة على الجوال بالطول
+    $('stage').style.display='none';
+    var w=document.createElement('div'); w.id='join';
+    w.style.cssText='position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center;background:#0a0814';
+    w.innerHTML='<h2 style="color:#fff4cf">🎮 يد تحكم</h2><p>اكتب رمز اتصال اليد الظاهر في تطبيق الجوال</p><input id="codeInput" inputmode="numeric" maxlength="4" placeholder="----" autocomplete="off"><select id="slotSel"><option value="">رقم اللاعب: تلقائي</option><option value="0">لاعب 1</option><option value="1">لاعب 2</option><option value="2">لاعب 3</option><option value="3">لاعب 4</option></select><button class="btn go" id="btnJoin">اتصال</button><div id="joinStatus"></div>';
+    document.body.appendChild(w);
+    $('btnJoin').onclick=function(){
+      var c=$('codeInput').value.replace(/\D/g,'');
+      if(c.length!==4){$('joinStatus').textContent='⚠️ أدخل رمزاً من 4 أرقام';return;}
+      if(padWs){var old=padWs;padWs=null;old.close();}
+      $('joinStatus').textContent='⏳ جاري الاتصال…'; padJoin(c,$('slotSel').value);
+      try{document.documentElement.requestFullscreen().catch(function(){});}catch(e){}
+    };
+  };
+}
+$('rec').onclick=function(){ if(HW)HW.recStop(); };
+if(HW&&HW.recState){ watchRec(); }   // لو التسجيل شغال وانعاد تحميل الواجهة
+$('padOut').onclick=function(){
+  clearTimeout(padRetry); var w=padWs; padWs=null; if(w)w.close();
+  $('padWrap').classList.remove('show');
+};
+
+/* ---------- واجهة الحالة ---------- */
+function updateChips(){
+  var h='', pads=Object.keys(sources).filter(function(k){return k.indexOf('r:c')===0;}).length;
+  if(pads)h+='<div class="chip ok">🎮 متحكمات: '+pads+'</div>';
+  if(canHost()) h+='<div class="chip" id="webbtn">🌐 المتصفح</div>';
+  if(!LAN&&!HDMI&&AN&&AN.setFullscreen) h+='<div class="chip" id="fsbtn">'+(fs?'🎮 إظهار اليد':'⛶ ملء الشاشة')+'</div>';
+  $('chips').innerHTML=h;
+  var t=$('webbtn'); if(t)t.onclick=startHosting;
+  var f=$('fsbtn'); if(f)f.onclick=function(){fs=!fs;AN.setFullscreen(fs);updateChips();};
+}
+
+/* ---------- لوحة المفاتيح (للتجربة على الكمبيوتر) ---------- */
+var KM={ArrowUp:12,ArrowDown:13,ArrowLeft:14,ArrowRight:15,z:0,x:1,a:2,s:3,q:4,w:5,Enter:9,Shift:8,Escape:16};
+if(LAN){ KM.Enter=0; KM.Backspace=1; }   // ريموت التلفزيون: موافق = P1، رجوع = P2
+addEventListener('keydown',function(e){if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||$('lanStart').classList.contains('show'))return;var i=KM[e.key];if(i!=null){setBtn('kbd',i,true,0);e.preventDefault();}});
+addEventListener('keyup',function(e){var i=KM[e.key];if(i!=null){setBtn('kbd',i,false,0);}});
+
+/* ---------- الواجهة العامة ---------- */
+window.GL = window.__GL = {
+  getPads:getPads,
+  localBtn:function(i,p){setBtn('local',i,!!p,0);},
+  localAxes:function(a,b,c,d){setAxes('local',[a,b,c,d],0);},
+  refreshGames:loadGames, back:back,
+  connectTv:function(){},  // بقيت للتوافق مع التطبيق القديم (ربط الفيديو انشال)
+  name:function(){return myName||'لاعب';},
+  gamePrice:function(){return (current&&current.price)||0;},
+  keyboard:function(opts,cb){ openKeyboard(opts,cb); },
+  setName:function(n){
+    myName=String(n||'لاعب').trim()||'لاعب';
+    try{localStorage.setItem('gl-name',myName);}catch(e){}
+    toast('👋 أهلاً بك يا '+myName);
+  },
+  exitGame:exitGame, vibrate:function(ms){if(AN&&AN.vibrate)AN.vibrate(ms|0);},
+  registerGain:function(g){gains.push(g);try{g.gain.value=sysVol/100;}catch(e){}},
+  state:function(){return {mode:mode,view:view,cat:curCat,room:room,hosting:hosting,pads:slotState.map(function(s){return !!s;}),focus:focus};}
+};
+var room=rand4(); $('code').textContent=room;
+updateChips(); showStore();
+if(LAN){ $('pill').style.display='none'; lanChooser(); }
+else { src('local',0); rebuild(); setNet('ready'); loadGames(); setTimeout(ensureName, 400); }
+document.documentElement.setAttribute('dir', sysLang==='ar'?'rtl':'ltr');
+applyBright();
+})();
+</script>
+<!--
+=====================================================================================
+ ملحق الأندرويد — AI DEVELOPER: ANDROID APPENDIX (كل ملفات التطبيق الأصلية داخل هذا الملف)
+=====================================================================================
+هذا الملف هو واجهة التطبيق. زر "المتصفح" و"تسجيل الشاشة" يحتاجون كود أندرويد، وهو مكتوب تحت.
+المطلوب من مطوّر الذكاء الاصطناعي، داخل مشروع الأندرويد:
+ 1. حط هذا الملف في assets باسم shell.html (بدل القديم).
+ 2. أنشئ الملفات التالية في app/src/main/java/gigen/lite/web/ بنفس المحتوى بين علامتي BEGIN و END.
+ 3. في Activity الجوال قبل webView.loadUrl:
+        gigenWeb = new gigen.lite.web.GigenWebBridge(this, "shell.html");  // مسار الملف داخل assets
+        webView.addJavascriptInterface(gigenWeb, "GigenWeb");
+    وعرّف الحقل private gigen.lite.web.GigenWebBridge gigenWeb;  وفي onDestroy نادِ gigenWeb.stop();
+ 4. في AndroidManifest.xml خارج application:
+        <uses-permission android:name="android.permission.INTERNET" />
+        <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+        <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    وداخل application:
+        <activity android:name="gigen.lite.web.GigenRecordActivity" android:exported="false"
+                  android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <service android:name="gigen.lite.web.GigenRecordService" android:exported="false"
+                 android:foregroundServiceType="mediaProjection" />
+ 5. إعدادات البناء في build.gradle:
+        compileSdk 34 أو أحدث، و minSdk 21 أو أحدث
+        compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+    لو R8/ProGuard مفعّل أضف:
+        -keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
+    لا تحتاج مكتبات خارجية. إشعار التسجيل على أندرويد 13+ ما يظهر إلا مع إذن POST_NOTIFICATIONS (اختياري،
+    يلزمه طلب وقت التشغيل)؛ والإيقاف يشتغل من زر REC داخل التطبيق بدونه.
+ 6. أزرار اليد في التطبيق تنادي GL.localBtn و GL.localAxes على نفس WebView (كما هو حالياً).
+    Android.askTvCode ما عاد مستخدم. يُنصح بـ FLAG_KEEP_SCREEN_ON أثناء الاستضافة.
+ 7. ابنِ التطبيق وجرّب على جوال حقيقي: الاستضافة، ثم تسجيل الشاشة وإيقافه وتشغيل المقطع.
+
+===== BEGIN GigenServer.java =====
+package gigen.lite.web;
+
+import java.io.*;
+import java.net.*;
+import java.util.*;
+import java.util.concurrent.*;
+
+/**
+ * سيرفر جيرين لايت المحلي (Java خالص بدون أي مكتبات).
+ * يقدّم الواجهة والألعاب للمتصفح على نفس الشبكة، وينقل ضغطات الأزرار فقط (WebSocket).
+ * ما فيه أي فيديو: جهاز المتصفح هو اللي يشغّل اللعبة ويعالجها.
+ */
+public class GigenServer {
+    private static final int MAX_CLIENTS = 32, MAX_FRAME = 64 * 1024;
+
+    private final byte[] page;
+    private final Map<String, byte[]> games = new ConcurrentHashMap<>();
+    private final Map<String, Client> clients = new ConcurrentHashMap<>();
+    private final Set<Socket> sockets = Collections.newSetFromMap(new ConcurrentHashMap<Socket, Boolean>());
+    private volatile String library = "[]";
+    private volatile String code = "0000";
+    private volatile ServerSocket server;
+    private ExecutorService pool;
+    private int nextId = 1;
+
+    public GigenServer(String shellHtml) {
+        String flag = "<script>window.GL_LAN=true;</script>";
+        int i = shellHtml.indexOf("</head>");
+        String html = i < 0 ? flag + shellHtml : shellHtml.substring(0, i) + flag + shellHtml.substring(i);
+        page = utf8(html);
+    }
+
+    /** يشغّل السيرفر على أول منفذ فاضي من 8080 إلى 8090 */
+    public synchronized int start(String roomCode) throws IOException {
+        code = roomCode;
+        if (server != null) return server.getLocalPort();
+        IOException last = null;
+        for (int p = 8080; p <= 8090 && server == null; p++) {
+            try {
+                ServerSocket s = new ServerSocket();
+                s.setReuseAddress(true);
+                s.bind(new InetSocketAddress(p));
+                server = s;
+            } catch (IOException e) { last = e; }
+        }
+        if (server == null) throw last;
+        final ServerSocket s = server;
+        pool = Executors.newCachedThreadPool();
+        pool.execute(() -> {
+            while (!s.isClosed()) {
+                try {
+                    Socket c = s.accept();
+                    if (sockets.size() >= MAX_CLIENTS * 2) { c.close(); continue; }
+                    sockets.add(c);
+                    pool.execute(() -> handle(c));
+                } catch (Exception e) { /* أُغلق السيرفر */ }
+            }
+        });
+        return s.getLocalPort();
+    }
+
+    public synchronized void stop() {
+        if (server == null) return;
+        try { server.close(); } catch (IOException ignored) {}
+        server = null;
+        for (Socket s : sockets) close(s);
+        sockets.clear();
+        clients.clear();
+        pool.shutdownNow();
+    }
+
+    public void putGame(String id, String html) { games.put(id, utf8(html)); }
+    public void setLibrary(String json) { library = json; }
+
+    /** رسالة من جوال التطبيق إلى كل الشاشات */
+    public void sendFromApp(String json) { toScreens("{\"from\":\"app\",\"m\":" + json + "}"); }
+
+    public String statusJson() {
+        int s = 0, p = 0;
+        for (Client c : clients.values()) if (c.screen) s++; else p++;
+        return "{\"screens\":" + s + ",\"pads\":" + p + "}";
+    }
+
+    /** عناوين IPv4 المحلية (الواي فاي ونقطة الاتصال أولاً) */
+    public static List<String> localAddresses() {
+        List<String> first = new ArrayList<>(), rest = new ArrayList<>();
+        try {
+            for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                if (!n.isUp() || n.isLoopback()) continue;
+                String name = n.getName();
+                for (InetAddress a : Collections.list(n.getInetAddresses())) {
+                    if (!(a instanceof Inet4Address) || !a.isSiteLocalAddress()) continue;
+                    if (name.startsWith("wlan") || name.startsWith("ap") || name.startsWith("swlan") || name.startsWith("eth"))
+                        first.add(a.getHostAddress());
+                    else if (!name.startsWith("rmnet") && !name.startsWith("tun")) rest.add(a.getHostAddress());
+                }
+            }
+        } catch (Exception ignored) {}
+        first.addAll(rest);
+        return first;
+    }
+
+    /* ---------- HTTP ---------- */
+    private void handle(Socket sock) {
+        try {
+            sock.setSoTimeout(10000);
+            sock.setTcpNoDelay(true);
+            InputStream in = new BufferedInputStream(sock.getInputStream());
+            OutputStream out = sock.getOutputStream();
+            String req = readLine(in);
+            if (req == null) return;
+            Map<String, String> h = new HashMap<>();
+            String line;
+            while ((line = readLine(in)) != null && !line.isEmpty()) {
+                int c = line.indexOf(':');
+                if (c > 0) h.put(line.substring(0, c).trim().toLowerCase(Locale.ROOT), line.substring(c + 1).trim());
+                if (h.size() > 60) return;
+            }
+            String[] parts = req.split(" ");
+            if (parts.length < 2 || !parts[0].equals("GET")) { respond(out, "405 Method Not Allowed", "text/plain", utf8("GET only")); return; }
+            String target = parts[1];
+            int q = target.indexOf('?');
+            String path = q < 0 ? target : target.substring(0, q);
+            String query = q < 0 ? "" : target.substring(q + 1);
+
+            if (path.equals("/ws")) websocket(sock, in, out, h, query);
+            else if (path.equals("/") || path.equals("/index.html")) respond(out, "200 OK", "text/html", page);
+            else if (path.equals("/api/library")) respond(out, "200 OK", "application/json", utf8(library));
+            else if (path.startsWith("/game/")) {
+                byte[] g = games.get(URLDecoder.decode(path.substring(6), "UTF-8"));
+                if (g == null) respond(out, "404 Not Found", "text/plain", utf8("not found"));
+                else respond(out, "200 OK", "text/html", g);
+            } else respond(out, "404 Not Found", "text/plain", utf8("not found"));
+        } catch (Exception ignored) {
+        } finally {
+            close(sock);
+            sockets.remove(sock);
+        }
+    }
+
+    private static void respond(OutputStream out, String status, String type, byte[] body) throws IOException {
+        out.write(utf8("HTTP/1.1 " + status + "\r\nContent-Type: " + type + "; charset=utf-8\r\nContent-Length: " + body.length
+                + "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"));
+        out.write(body);
+        out.flush();
+    }
+
+    private static String readLine(InputStream in) throws IOException {
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        int c;
+        while ((c = in.read()) != -1 && c != '\n') {
+            if (c != '\r') b.write(c);
+            if (b.size() > 8192) throw new IOException("line too long");
+        }
+        return c == -1 && b.size() == 0 ? null : b.toString("UTF-8");
+    }
+
+    /* ---------- WebSocket ---------- */
+    private static class Client {
+        String id, slot = "null"; boolean screen; Socket sock;
+        final BlockingQueue<byte[]> queue = new LinkedBlockingQueue<>(512);
+        void send(int opcode, byte[] data) {
+            ByteArrayOutputStream f = new ByteArrayOutputStream();
+            f.write(0x80 | opcode);
+            if (data.length < 126) f.write(data.length);
+            else if (data.length < 65536) { f.write(126); f.write(data.length >> 8); f.write(data.length & 255); }
+            else { f.write(127); for (int i = 7; i >= 0; i--) f.write((int) (((long) data.length >> (8 * i)) & 255)); }
+            f.write(data, 0, data.length);
+            if (!queue.offer(f.toByteArray())) close(sock);   // جهاز معلّق: افصله
+        }
+        void text(String s) { send(1, utf8(s)); }
+    }
+
+    private void websocket(Socket sock, InputStream in, OutputStream out, Map<String, String> h, String query) throws Exception {
+        String key = h.get("sec-websocket-key");
+        if (key == null) return;
+        Map<String, String> q = new HashMap<>();
+        for (String kv : query.split("&")) {
+            int e = kv.indexOf('=');
+            if (e > 0) q.put(kv.substring(0, e), URLDecoder.decode(kv.substring(e + 1), "UTF-8"));
+        }
+        byte[] sha = java.security.MessageDigest.getInstance("SHA-1").digest(utf8(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"));
+        out.write(utf8("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + base64(sha) + "\r\n\r\n"));
+        out.flush();
+
+        final Client c = new Client();
+        c.sock = sock;
+        c.screen = "screen".equals(q.get("role"));
+        synchronized (this) { c.id = "c" + (nextId++); }
+        Thread writer = new Thread(() -> {
+            try {
+                while (!sock.isClosed()) {
+                    byte[] f = c.queue.poll(5, TimeUnit.SECONDS);
+                    if (f == null) { c.send(9, new byte[0]); continue; }   // ping يبقي الاتصال حي
+                    out.write(f);
+                    out.flush();
+                }
+            } catch (Exception e) { close(sock); }
+        });
+        writer.start();
+        try {
+            if (!c.screen && !code.equals(q.get("code"))) {
+                c.text("{\"t\":\"deny\"}");
+                Thread.sleep(700);   // يبطّئ تخمين الرمز
+                return;
+            }
+            sock.setSoTimeout(20000);
+            String slot = q.get("slot");
+            if (slot != null && slot.matches("[0-3]")) c.slot = slot;
+            clients.put(c.id, c);
+            if (!c.screen) {
+                toScreens("{\"from\":\"" + c.id + "\",\"m\":{\"t\":\"peer\",\"slot\":" + c.slot + "}}");
+            } else {
+                // شاشة جديدة: عرّفها على الأيدي المتصلة من قبل
+                for (Client p : clients.values()) if (!p.screen) c.text("{\"from\":\"" + p.id + "\",\"m\":{\"t\":\"peer\",\"slot\":" + p.slot + "}}");
+            }
+            DataInputStream d = new DataInputStream(in);
+            while (true) {
+                int b0 = d.readUnsignedByte(), b1 = d.readUnsignedByte();
+                long len = b1 & 127;
+                if (len == 126) len = d.readUnsignedShort();
+                else if (len == 127) len = d.readLong();
+                if ((b1 & 128) == 0 || len < 0 || len > MAX_FRAME) return;
+                byte[] mask = new byte[4], data = new byte[(int) len];
+                d.readFully(mask);
+                d.readFully(data);
+                for (int i = 0; i < data.length; i++) data[i] ^= mask[i & 3];
+                int op = b0 & 15;
+                if (op == 8) return;
+                if (op == 9) { c.send(10, data); continue; }
+                if (op != 1) continue;
+                String msg = new String(data, "UTF-8");
+                if (c.screen) {              // من الشاشة: "رقم_اليد|json"
+                    int bar = msg.indexOf('|');
+                    if (bar > 0) { Client t = clients.get(msg.substring(0, bar)); if (t != null) t.text(msg.substring(bar + 1)); }
+                } else if (msg.startsWith("{") && msg.endsWith("}")) {
+                    toScreens("{\"from\":\"" + c.id + "\",\"m\":" + msg + "}");
+                }
+            }
+        } finally {
+            if (clients.remove(c.id) != null && !c.screen) toScreens("{\"from\":\"" + c.id + "\",\"m\":{\"t\":\"gone\"}}");
+            close(sock);
+            writer.interrupt();
+        }
+    }
+
+    private void toScreens(String s) { for (Client c : clients.values()) if (c.screen) c.text(s); }
+
+    private static void close(Socket s) { try { s.close(); } catch (Exception ignored) {} }
+
+    private static byte[] utf8(String s) {
+        try { return s.getBytes("UTF-8"); } catch (UnsupportedEncodingException e) { throw new RuntimeException(e); }
+    }
+
+    private static String base64(byte[] d) {
+        String t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < d.length; i += 3) {
+            int n = (d[i] & 255) << 16 | (i + 1 < d.length ? (d[i + 1] & 255) << 8 : 0) | (i + 2 < d.length ? d[i + 2] & 255 : 0);
+            b.append(t.charAt(n >> 18 & 63)).append(t.charAt(n >> 12 & 63))
+             .append(i + 1 < d.length ? t.charAt(n >> 6 & 63) : '=').append(i + 2 < d.length ? t.charAt(n & 63) : '=');
+        }
+        return b.toString();
+    }
+}
+===== END GigenServer.java =====
+
+===== BEGIN GigenWebBridge.java =====
+package gigen.lite.web;
+
+import android.content.Context;
+import android.content.Intent;
+import android.webkit.JavascriptInterface;
+import java.io.*;
+import java.util.List;
+
+/**
+ * الجسر بين واجهة جيرين لايت والسيرفر المحلي.
+ *
+ * التركيب (في Activity الجوال، قبل webView.loadUrl):
+ *     gigenWeb = new gigen.lite.web.GigenWebBridge(this, "shell.html");   // مسار الملف داخل assets
+ *     webView.addJavascriptInterface(gigenWeb, "GigenWeb");
+ * وفي onDestroy:
+ *     gigenWeb.stop();
+ * والصلاحية في AndroidManifest.xml:
+ *     <uses-permission android:name="android.permission.INTERNET" />
+ */
+public class GigenWebBridge {
+    private final Context ctx;
+    private final String asset;
+    private GigenServer server;
+
+    public GigenWebBridge(Context context, String shellAssetPath) {
+        ctx = context.getApplicationContext();
+        asset = shellAssetPath;
+    }
+
+    @JavascriptInterface
+    public synchronized String start(String code) {
+        try {
+            if (server == null) server = new GigenServer(readAsset());
+            int port = server.start(code);
+            List<String> ips = GigenServer.localAddresses();
+            StringBuilder b = new StringBuilder("{\"ok\":true,\"urls\":[");
+            for (int i = 0; i < ips.size(); i++) {
+                if (i > 0) b.append(',');
+                b.append("\"http://").append(ips.get(i)).append(':').append(port).append('"');
+            }
+            return b.append("]}").toString();
+        } catch (Exception e) {
+            return "{\"ok\":false}";
+        }
+    }
+
+    @JavascriptInterface public synchronized void stop() { if (server != null) { server.stop(); server = null; } }
+    @JavascriptInterface public synchronized void putGame(String id, String html) { if (server != null) server.putGame(id, html); }
+    @JavascriptInterface public synchronized void setLibrary(String json) { if (server != null) server.setLibrary(json); }
+    @JavascriptInterface public synchronized void send(String json) { if (server != null) server.sendFromApp(json); }
+    @JavascriptInterface public synchronized String status() { return server != null ? server.statusJson() : "{\"screens\":0,\"pads\":0}"; }
+
+    /* ---------- تسجيل الشاشة ---------- */
+    @JavascriptInterface public void recStart() {
+        if (!"off".equals(GigenRecordService.state) && !"error".equals(GigenRecordService.state)) return;
+        GigenRecordService.state = "starting";
+        try { ctx.startActivity(new Intent(ctx, GigenRecordActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+        catch (Exception e) { GigenRecordService.state = "error"; }
+    }
+
+    @JavascriptInterface public void recStop() {
+        if ("on".equals(GigenRecordService.state))
+            ctx.startService(new Intent(ctx, GigenRecordService.class).setAction(GigenRecordService.STOP));
+    }
+
+    @JavascriptInterface public String recState() { return GigenRecordService.state; }
+
+    private String readAsset() throws IOException {
+        try (InputStream in = ctx.getAssets().open(asset)) {
+            ByteArrayOutputStream o = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            for (int n; (n = in.read(buf)) > 0; ) o.write(buf, 0, n);
+            return o.toString("UTF-8");
+        }
+    }
+}
+===== END GigenWebBridge.java =====
+
+===== BEGIN GigenRecordActivity.java =====
+package gigen.lite.web;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.media.projection.MediaProjectionManager;
+import android.os.Build;
+import android.os.Bundle;
+
+/** نافذة شفافة تطلب إذن تسجيل الشاشة من النظام ثم تشغّل خدمة التسجيل */
+public class GigenRecordActivity extends Activity {
+    @Override protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        if (saved != null) return;
+        MediaProjectionManager m = (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+        try { startActivityForResult(m.createScreenCaptureIntent(), 1); }
+        catch (Exception e) { GigenRecordService.state = "error"; finish(); }
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        if (result == RESULT_OK && data != null) {
+            Intent i = new Intent(this, GigenRecordService.class).putExtra("code", result).putExtra("data", data);
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
+        } else GigenRecordService.state = "off";
+        finish();
+    }
+}
+===== END GigenRecordActivity.java =====
+
+===== BEGIN GigenRecordService.java =====
+package gigen.lite.web;
+
+import android.app.*;
+import android.content.*;
+import android.content.pm.ServiceInfo;
+import android.hardware.display.DisplayManager;
+import android.hardware.display.VirtualDisplay;
+import android.media.MediaRecorder;
+import android.media.projection.MediaProjection;
+import android.media.projection.MediaProjectionManager;
+import android.net.Uri;
+import android.os.*;
+import android.provider.MediaStore;
+import android.util.DisplayMetrics;
+import android.view.WindowManager;
+import java.io.File;
+
+/** تسجيل شاشة الجوال (صورة بدون صوت) إلى ملف MP4 */
+public class GigenRecordService extends Service {
+    public static volatile String state = "off";   // off | starting | on | error
+    static final String STOP = "gigen.lite.web.STOP";
+
+    private MediaProjection projection;
+    private VirtualDisplay display;
+    private MediaRecorder recorder;
+    private ParcelFileDescriptor file;
+    private Uri uri;
+    private boolean recording;
+
+    @Override public IBinder onBind(Intent i) { return null; }
+
+    @Override public int onStartCommand(Intent intent, int flags, int id) {
+        if (intent == null || STOP.equals(intent.getAction())) { finishRecording("off"); return START_NOT_STICKY; }
+        if (recording) return START_NOT_STICKY;
+        try {
+            foreground();   // لازم قبل getMediaProjection
+            MediaProjectionManager m = (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+            projection = m.getMediaProjection(intent.getIntExtra("code", 0), (Intent) intent.getParcelableExtra("data"));
+            projection.registerCallback(new MediaProjection.Callback() {
+                @Override public void onStop() { finishRecording("off"); }
+            }, new Handler(Looper.getMainLooper()));
+
+            DisplayMetrics d = new DisplayMetrics();
+            ((WindowManager) getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay().getRealMetrics(d);
+            float s = Math.min(1f, 1280f / Math.max(d.widthPixels, d.heightPixels));
+            int w = ((int) (d.widthPixels * s)) / 16 * 16, h = ((int) (d.heightPixels * s)) / 16 * 16;
+
+            recorder = new MediaRecorder();
+            recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE);
+            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+            recorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264);
+            recorder.setVideoSize(w, h);
+            recorder.setVideoFrameRate(30);
+            recorder.setVideoEncodingBitRate(8000000);
+            openOutput("gigen-" + System.currentTimeMillis() + ".mp4");
+            recorder.prepare();
+            display = projection.createVirtualDisplay("gigen", w, h, d.densityDpi,
+                    DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, recorder.getSurface(), null, null);
+            recorder.start();
+            recording = true;
+            state = "on";
+        } catch (Exception e) {
+            finishRecording("error");
+        }
+        return START_NOT_STICKY;
+    }
+
+    /** أندرويد 10 وأحدث: Movies/GigenLite في المعرض. الأقدم: مجلد أفلام التطبيق. */
+    private void openOutput(String name) throws Exception {
+        if (Build.VERSION.SDK_INT >= 29) {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+            v.put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4");
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, "Movies/GigenLite");
+            uri = getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, v);
+            file = getContentResolver().openFileDescriptor(uri, "rw");
+            recorder.setOutputFile(file.getFileDescriptor());
+        } else {
+            recorder.setOutputFile(new File(getExternalFilesDir(Environment.DIRECTORY_MOVIES), name).getAbsolutePath());
+        }
+    }
+
+    private void foreground() {
+        Notification.Builder b;
+        if (Build.VERSION.SDK_INT >= 26) {
+            ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE))
+                    .createNotificationChannel(new NotificationChannel("gigen-rec", "تسجيل الشاشة", NotificationManager.IMPORTANCE_LOW));
+            b = new Notification.Builder(this, "gigen-rec");
+        } else b = new Notification.Builder(this);
+        PendingIntent stop = PendingIntent.getService(this, 0, new Intent(this, GigenRecordService.class).setAction(STOP),
+                Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+        Notification n = b.setSmallIcon(android.R.drawable.presence_video_online)
+                .setContentTitle("جيرين لايت: جاري تسجيل الشاشة").setContentText("اضغط للإيقاف")
+                .setContentIntent(stop).setOngoing(true).build();
+        if (Build.VERSION.SDK_INT >= 29) startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
+        else startForeground(7, n);
+    }
+
+    private synchronized void finishRecording(String end) {
+        boolean saved = false;
+        if (recording) {
+            recording = false;
+            try { recorder.stop(); saved = true; } catch (Exception e) { end = "error"; }
+        }
+        if (recorder != null) { recorder.release(); recorder = null; }
+        if (display != null) { display.release(); display = null; }
+        if (projection != null) { MediaProjection p = projection; projection = null; p.stop(); }
+        if (file != null) { try { file.close(); } catch (Exception ignored) {} file = null; }
+        if (uri != null) { if (!saved) getContentResolver().delete(uri, null, null); uri = null; }
+        if (!("off".equals(end) && "error".equals(state))) state = end;   // لا نمسح حالة الخطأ
+        stopForeground(true);
+        stopSelf();
+    }
+
+    @Override public void onDestroy() { if (recording) finishRecording("off"); super.onDestroy(); }
+}
+===== END GigenRecordService.java =====
+-->
+</body>
+</html>

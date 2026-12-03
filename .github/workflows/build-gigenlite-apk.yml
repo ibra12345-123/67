@@ -1,11 +1,7 @@
-name: Build GigenLite APK
+name: No File Skip Lock
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - "A B اليابني APK/GigenLite/**"
-      - ".github/workflows/build-gigenlite-apk.yml"
 
 permissions:
   contents: read

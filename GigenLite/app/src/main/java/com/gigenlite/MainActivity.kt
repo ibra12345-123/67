@@ -296,7 +296,7 @@ class MainActivity : AppCompatActivity() {
                 o.put("charging", charging)
                 o.put("tempC", if (tempTenths != Int.MIN_VALUE) tempTenths / 10.0 else JSONObject.NULL)
                 if (Build.VERSION.SDK_INT >= 28 && bi != null) {
-                    val remain = bi.getLongExtra(BatteryManager.EXTRA_CHARGE_TIME_REMAINING, -1L)
+                    val remain = if (Build.VERSION.SDK_INT >= 28) (getSystemService(Context.BATTERY_SERVICE) as BatteryManager).computeChargeTimeRemaining() else -1L
                     o.put("chargeMinutes", if (charging && remain > 0) (remain / 60000) else JSONObject.NULL)
                 } else o.put("chargeMinutes", JSONObject.NULL)
             } catch (_: Exception) { o.put("battery", -1) }

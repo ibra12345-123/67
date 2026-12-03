@@ -2,10 +2,6 @@ name: Extract ZIP permanently
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - "gigenlite-app (3).zip"
-      - ".github/workflows/build.yml"
 
 permissions:
   contents: write

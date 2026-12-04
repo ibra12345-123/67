@@ -21,7 +21,7 @@ jobs:
       - name: تشغيل كلود كود
         uses: anthropics/claude-code-action@v1
         with:
-          anthropic_api_key: "ضع_مفتاحك_هنا_مباشرة"
+          anthropic_api_key: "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"
           github_token: ${{ secrets.GITHUB_TOKEN }}
 
           prompt: |

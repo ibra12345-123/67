@@ -1,4 +1,4 @@
-name: Claude Haiku 4.5 - Hello Test
+name: Claude Haiku 4.5 - اختبار مرحباً
 
 on:
   workflow_dispatch:
@@ -10,14 +10,14 @@ jobs:
   hello:
     runs-on: ubuntu-latest
     steps:
-      - name: Call Claude Haiku 4.5 and print its reply
+      - name: الاتصال بـ Claude Haiku 4.5 وطباعة الرد
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_API_KEY: "حط المفتاح هنا"
         run: |
           set -euo pipefail
 
-          if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
-            echo "::error::GitHub Actions secret ANTHROPIC_API_KEY is missing or empty."
+          if [ "$ANTHROPIC_API_KEY" = "حط المفتاح هنا" ] || [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::حط مفتاح Anthropic API مكان العبارة داخل هذا الملف."
             exit 1
           fi
 
@@ -32,16 +32,16 @@ jobs:
               "max_tokens": 32,
               "thinking": {"type": "disabled"},
               "messages": [
-                {"role": "user", "content": "Say exactly: مرحباً"}
+                {"role": "user", "content": "قل بالضبط: مرحباً"}
               ]
             }')
 
-          echo "HTTP status: $status_code"
+          echo "رمز HTTP: $status_code"
           if [ "$status_code" != "200" ]; then
-            echo "Anthropic API error:"
+            echo "خطأ Anthropic API:"
             jq -c '{type, error}' "$response_file" 2>/dev/null || cat "$response_file"
             exit 1
           fi
 
-          echo "Claude reply:"
+          echo "رد Claude:"
           jq -r '[.content[]? | select(.type == "text") | .text] | join("\n")' "$response_file"

@@ -12,14 +12,9 @@ jobs:
     steps:
       - name: الاتصال بـ Claude Haiku 4.5 وطباعة الرد
         env:
-          ANTHROPIC_API_KEY: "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"
+          ANTHROPIC_API_KEY: ${{ secrets.CLAUDE_API_KEY }}
         run: |
           set -euo pipefail
-
-          if [ "$ANTHROPIC_API_KEY" = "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" ] || [ -z "$ANTHROPIC_API_KEY" ]; then
-            echo "::error::حط مفتاح Anthropic API مكان العبارة داخل هذا الملف."
-            exit 1
-          fi
 
           response_file="$(mktemp)"
           status_code="$(curl -sS -o "$response_file" -w "%{http_code}" \

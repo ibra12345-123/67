@@ -23,6 +23,7 @@ jobs:
         with:
           anthropic_api_key: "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"
           github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: true
 
           prompt: |
             أنت تعمل الآن على تنظيف شامل لكل ملفات الكود داخل هذا المستودع.
@@ -63,7 +64,6 @@ jobs:
                واكتب فيه لكل ملف: المشاكل اللي لقيتها، التعديلات اللي سويتها،
                وأي ملاحظة تستحق انتباه المستخدم لها لاحقًا. ادفع هذا الملف
                أيضًا.
-               وايضاء رتب الملفات
 
             9. بعد إتمام كل الخطوات أعلاه بنجاح، توقف نهائيًا. لا تبدأ أي
                مهمة إضافية غير مذكورة هنا.

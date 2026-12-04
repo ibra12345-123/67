@@ -1,0 +1,39 @@
+name: Anthropic API Authentication Check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-auth:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Anthropic API key without sending a paid message
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
+            echo "::error::Missing GitHub Secret: ANTHROPIC_API_KEY"
+            exit 1
+          fi
+
+          response_file="$(mktemp)"
+          status_code="$(curl -sS -o "$response_file" -w "%{http_code}" \
+            https://api.anthropic.com/v1/models \
+            -H "x-api-key: ${ANTHROPIC_API_KEY}" \
+            -H "anthropic-version: 2023-06-01")"
+
+          echo "Anthropic API HTTP status: $status_code"
+
+          if [ "$status_code" = "200" ]; then
+            echo "Authentication successful. The API key was accepted."
+            jq -r '"Models returned: " + ((.data // []) | length | tostring)' "$response_file"
+          else
+            echo "Authentication/API check failed. Anthropic response:"
+            jq -c '{type, error: {type: .error.type, message: .error.message}}' "$response_file" 2>/dev/null || cat "$response_file"
+            exit 1
+          fi

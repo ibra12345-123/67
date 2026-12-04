@@ -1,0 +1,47 @@
+name: Claude Haiku 4.5 - Hello Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hello:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call Claude Haiku 4.5 and print its reply
+        env:
+          ANTHROPIC_API_KEY: "PUT_YOUR_KEY_HERE"
+        run: |
+          set -euo pipefail
+
+          if [ "$ANTHROPIC_API_KEY" = "PUT_YOUR_KEY_HERE" ] || [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::No API key provided. Replace PUT_YOUR_KEY_HERE in this workflow with your Anthropic API key to run the test."
+            exit 1
+          fi
+
+          response_file="$(mktemp)"
+          status_code="$(curl -sS -o "$response_file" -w "%{http_code}" \
+            https://api.anthropic.com/v1/messages \
+            -H "x-api-key: $ANTHROPIC_API_KEY" \
+            -H "anthropic-version: 2023-06-01" \
+            -H "content-type: application/json" \
+            --data '{
+              "model": "claude-haiku-4-5-20251001",
+              "max_tokens": 32,
+              "thinking": {"type": "disabled"},
+              "messages": [
+                {"role": "user", "content": "Say exactly: مرحباً"}
+              ]
+            }')
+
+          echo "HTTP status: $status_code"
+          if [ "$status_code" != "200" ]; then
+            echo "Anthropic API error:"
+            jq -c '{type, error}' "$response_file" 2>/dev/null || cat "$response_file"
+            exit 1
+          fi
+
+          echo "Claude reply:"
+          jq -r '[.content[]? | select(.type == "text") | .text] | join("\n")' "$response_file"

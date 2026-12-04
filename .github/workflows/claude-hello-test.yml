@@ -17,19 +17,26 @@ jobs:
           set -euo pipefail
 
           response_file="$(mktemp)"
-          status_code="$(curl -sS -o "$response_file" -w "%{http_code}" \
+          request_file="$(mktemp)"
+          trap 'rm -f "$response_file" "$request_file"' EXIT
+
+          cat > "$request_file" <<'JSON'
+          {
+            "model": "claude-haiku-4-5-20251001",
+            "max_tokens": 32,
+            "thinking": {"type": "disabled"},
+            "messages": [
+              {"role": "user", "content": "قل بالضبط: مرحباً"}
+            ]
+          }
+          JSON
+
+          status_code=$(curl -sS -o "$response_file" -w "%{http_code}" \
             https://api.anthropic.com/v1/messages \
             -H "x-api-key: $ANTHROPIC_API_KEY" \
             -H "anthropic-version: 2023-06-01" \
             -H "content-type: application/json" \
-            --data '{
-              "model": "claude-haiku-4-5-20251001",
-              "max_tokens": 32,
-              "thinking": {"type": "disabled"},
-              "messages": [
-                {"role": "user", "content": "قل بالضبط: مرحباً"}
-              ]
-            }')
+            --data-binary @"$request_file")
 
           echo "رمز HTTP: $status_code"
           if [ "$status_code" != "200" ]; then

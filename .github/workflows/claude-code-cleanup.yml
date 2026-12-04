@@ -1,0 +1,75 @@
+name: Claude Code - تنظيف الملفات
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+  actions: read
+
+jobs:
+  run-claude:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: جلب المستودع
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: تشغيل كلود كود
+        uses: anthropics/claude-code-action@v1
+        with:
+          # أضف ANTHROPIC_API_KEY من Settings > Secrets and variables > Actions
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+
+          prompt: |
+            نفّذ مراجعة وتنظيفًا شاملًا للمستودع. افحص ملفات المشروع والكود،
+            وأصلح المشاكل الواضحة، وحسّن الأداء وجودة الكود، وأعد هيكلة
+            التكرار والفوضى عند الحاجة.
+
+            حافظ تمامًا على التصميم الحالي والقصة والمحتوى وطريقة اللعب في
+            كل لعبة. لا تغيّر المظهر أو النصوص أو آليات اللعب أو سلوكها.
+
+            استثناء إلزامي: لا تفتح بغرض التعديل ولا تغيّر لعبة «السفر الطويل»
+            إطلاقًا. اترك ملفاتها ومجلداتها وأي ملفات مرتبطة بها كما هي
+            تمامًا. إذا لم تكن متأكدًا هل الملف تابع لها، فلا تعدّله.
+
+            اعمل بحذر: لا تحذف ملفات أو ميزات مستخدمة لمجرد أنها تبدو غير
+            ضرورية. لا تغيّر ملفات الأسرار أو إعدادات النشر أو إعدادات
+            المستودع. شغّل الاختبارات والفحوصات المناسبة إن توفرت، وأصلح
+            ما ينتج عن تعديلاتك فقط.
+
+            عند الانتهاء، اترك جميع التعديلات النهائية محفوظة في ملفات
+            المستودع، ولا تكتفِ بعرض ملخص أو اقتراحات. خطوة الحفظ النهائية
+            في سير العمل ستضيف التغييرات وتعمل commit و push إلى نفس الفرع.
+            لا تعتبر المهمة مكتملة حتى تذكر بوضوح ما تم تغييره وما تعذّر
+            تنفيذه، مع عدم الادعاء بنجاح اختبارات لم تُشغّل.
+
+          claude_args: |
+            --model claude-sonnet-5
+            --max-turns 40
+
+      - name: حفظ كل التعديلات نهائيًا في المستودع
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          # احفظ كل تغييرات Claude Code، بما فيها الملفات الجديدة والمحذوفة.
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "تنظيف تلقائي بواسطة Claude Code"
+          else
+            echo "لا توجد تغييرات جديدة لإنشاء commit لها"
+          fi
+
+          # حدّث الفرع ثم ادفع HEAD النهائي إلى نفس الفرع.
+          git fetch origin "${GITHUB_REF_NAME}"
+          git rebase "origin/${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

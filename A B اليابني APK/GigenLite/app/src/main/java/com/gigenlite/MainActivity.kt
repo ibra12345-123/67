@@ -39,6 +39,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.webkit.WebViewAssetLoader
+import gigen.lite.web.GigenWebBridge
 import org.json.JSONObject
 import java.io.File
 import java.io.FileInputStream
@@ -53,6 +54,7 @@ class MainActivity : AppCompatActivity() {
 
     private val ui = Handler(Looper.getMainLooper())
     private lateinit var store: GameStore
+    private lateinit var gigenWeb: GigenWebBridge
     private lateinit var loader: WebViewAssetLoader
     private lateinit var dm: DisplayManager
     private lateinit var root: FrameLayout
@@ -84,6 +86,8 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= 24) try { window.setSustainedPerformanceMode(true) } catch (_: Exception) {}
         hideSystemBars()
         store = GameStore(this)
+        // الجسر الذي يشغّل خادم المتصفح المحلي ويربطه بواجهة shell.html
+        gigenWeb = GigenWebBridge(this, "shell.html")
         dm = getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
 
         // نفس الأصل لكل الملفات: الواجهة + الألعاب (assets) + ألعاب المستخدم (files/games)
@@ -202,6 +206,7 @@ class MainActivity : AppCompatActivity() {
         }
         webViewClient = assetClient()
         addJavascriptInterface(ShellBridge(), "Android")
+        addJavascriptInterface(gigenWeb, "GigenWeb")
         loadUrl("https://appassets.androidplatform.net/assets/shell.html" + if (hdmi) "?hdmi=1" else "")
     }
 
@@ -371,6 +376,7 @@ class MainActivity : AppCompatActivity() {
         dm.unregisterDisplayListener(displayListener)
         closePresentation()
         destroyPhoneShell()
+        if (::gigenWeb.isInitialized) gigenWeb.stop()
         padView.destroy()
         super.onDestroy()
     }

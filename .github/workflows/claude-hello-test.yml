@@ -12,11 +12,11 @@ jobs:
     steps:
       - name: Call Claude Haiku 4.5 and print its reply
         env:
-          ANTHROPIC_API_KEY: "PUT_YOUR_KEY_HERE"
+          ANTHROPIC_API_KEY: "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"
         run: |
           set -euo pipefail
 
-          if [ "$ANTHROPIC_API_KEY" = "PUT_YOUR_KEY_HERE" ] || [ -z "$ANTHROPIC_API_KEY" ]; then
+          if [ "$ANTHROPIC_API_KEY" = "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" ] || [ -z "$ANTHROPIC_API_KEY" ]; then
             echo "::error::No API key provided. Replace PUT_YOUR_KEY_HERE in this workflow with your Anthropic API key to run the test."
             exit 1
           fi

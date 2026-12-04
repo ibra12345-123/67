@@ -24,7 +24,7 @@ jobs:
           {
             "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
             "assertion": "$JWT",
-            "federation_rule_id": "fdrl_0119inw7uE5xUYxzh7Xh9i3X",
+            "federation_rule_id": "fdrl_015pEU9CiJP4vtba348J3bZv",
             "organization_id": "6ed85c98-967f-4c48-8365-e8e4646a39a7",
             "service_account_id": "svac_0135vXZ4SMUL5X51qegJP6fd",
             "workspace_id": "wrkspc_018JJ5f4g8AzUfK6uSAY9dv4"

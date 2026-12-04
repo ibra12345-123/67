@@ -16,6 +16,14 @@ jobs:
         run: |
           set -euo pipefail
 
+          # Normalize accidental whitespace/newlines in the GitHub Actions secret.
+          ANTHROPIC_API_KEY="$(printf '%s' "$ANTHROPIC_API_KEY" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "خطأ: سر CLAUDE_API_KEY غير متاح أو فارغ في إعدادات GitHub Actions."
+            exit 1
+          fi
+          echo "تم تحميل مفتاح API (عدد الأحرف: ${#ANTHROPIC_API_KEY}) دون طباعة قيمته."
+
           response_file="$(mktemp)"
           request_file="$(mktemp)"
           trap 'rm -f "$response_file" "$request_file"' EXIT

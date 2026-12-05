@@ -1053,7 +1053,14 @@ function loadGames(){
   var seq=++loadSeq;
   var done=function(arr){
     if(seq!==loadSeq)return;
-    games=arr||[];
+    games=(arr||[]).concat([
+      {id:'external-ash-and-iron',title:'رماد الحديد',desc:'لعبة بقاء ومغامرات ثلاثية الأبعاد.',genre:'بقاء',players:'1',color:'#c2410c',cat:'adventure',url:'https://raw.githubusercontent.com/ibra12345-123/67/main/ash-and-iron-greenlight%20(2).html'},
+      {id:'external-battle-champions',title:'أبطال المعركة',desc:'أكشن ثلاثي الأبعاد بأطوار قتالية وخرائط متنوعة.',genre:'أكشن',players:'1-2',color:'#1ea7ff',cat:'fighting',url:'https://raw.githubusercontent.com/ibra12345-123/67/main/battle-champions-greenlight.html'},
+      {id:'external-jary-alwohoosh',title:'جري الوحوش',desc:'اركض عبر مراحل لا نهائية وتجنب هجمات الوحوش.',genre:'أكشن',players:'1',color:'#ff5a36',cat:'action',url:'https://raw.githubusercontent.com/ibra12345-123/67/main/jary-alwohoosh%20(2).html'},
+      {id:'external-last-command',title:'الأمر الأخير',desc:'قصة سينمائية عن سقوط المدن أمام ذكاء اصطناعي خارج عن السيطرة.',genre:'مغامرة',players:'1',color:'#d97706',cat:'adventure',url:'https://raw.githubusercontent.com/ibra12345-123/67/main/last-command-greenlight.html'},
+      {id:'external-milezero',title:'MILE ZERO - السفر الطويل',desc:'لعبة قيادة واستكشاف ثلاثية الأبعاد؛ أصلح سيارتك وانطلق في طريق طويل.',genre:'قيادة',players:'1',color:'#e0a030',cat:'cars',url:'https://raw.githubusercontent.com/ibra12345-123/67/main/milezero%20(5).html'},
+      {id:'external-someone-is-watching',title:'شخص ما يراقبك',desc:'قصة إثارة نفسية تفاعلية طويلة.',genre:'غموض',players:'1',color:'#c83e37',cat:'horror',url:'https://raw.githubusercontent.com/ibra12345-123/67/main/someone-is-watching-greenlight.html'}
+    ]);
     if(LAN){ games.forEach(function(g){g.cat=matchCat(g.cat)||'other';}); refreshView(); return; }
     var p=load('gl-pending');
     if(p.cat){

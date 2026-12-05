@@ -663,7 +663,7 @@ function pollRec(){
 
 /* ---------- متجر الألعاب: أقسام. الألعاب ما تظهر كلها، كل لعبة داخل قسمها ---------- */
 var CATS=[
- ['all','كل الألعاب','All Games','🎮','#e8c15a'],['adventure','مغامرة','Adventure','🗺️','#2fae6b'],['racing','سباق','Racing','🏁','#e8503a'],['cars','سيارات','Cars','🚗','#3a82e8'],
+ ['adventure','مغامرة','Adventure','🗺️','#2fae6b'],['racing','سباق','Racing','🏁','#e8503a'],['cars','سيارات','Cars','🚗','#3a82e8'],
  ['action','أكشن','Action','💥','#f08a24'],['fighting','قتال','Fighting','🥊','#d63a5a'],['shooting','تصويب','Shooting','🎯','#b8442e'],
  ['sports','رياضة','Sports','🏀','#e0a020'],['football','كرة قدم','Football','⚽','#27a844'],['puzzle','ألغاز','Puzzle','🧩','#8a54e0'],
  ['brain','ذكاء','Brain','🧠','#d65ab4'],['strategy','استراتيجية','Strategy','♟️','#6a74c8'],['simulation','محاكاة','Simulation','✈️','#2aa9c0'],
@@ -698,7 +698,7 @@ function applyMeta(g){
   ['title','desc','icon','color','players'].forEach(function(k){if(m[k])g[k]=m[k];});
   g.cat=resolveCat(g);
 }
-function catGames(id){return id==='all'?games.slice():games.filter(function(g){return g.cat===id;});}
+function catGames(id){return games.filter(function(g){return g.cat===id;});}
 function renderStore(){
   var h='';
   CATS.forEach(function(c,i){

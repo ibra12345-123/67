@@ -1,0 +1,51 @@
+name: Extract GigenLite Optimized Archive
+
+on:
+  push:
+    paths:
+      - "GigenLite-محسّن (3).zip"
+      - ".github/workflows/build-greenlight-apk.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    name: Extract archive only
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="GigenLite-محسّن (3).zip"
+          test -f "$ARCHIVE"
+          unzip -t "$ARCHIVE"
+          unzip -Z1 "$ARCHIVE" | tee /tmp/gigenlite-archive-files.txt
+          test -s /tmp/gigenlite-archive-files.txt
+
+      - name: Extract without deleting or overwriting existing files
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="GigenLite-محسّن (3).zip"
+          DEST="GigenLite-محسّن (3)"
+          mkdir -p "$DEST"
+          unzip -n "$ARCHIVE" -d "$DEST"
+
+      - name: Save extracted files in repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- "GigenLite-محسّن (3)/"
+          if ! git diff --cached --quiet; then
+            git commit -m "Extract GigenLite optimized archive"
+            git push
+          else
+            echo "No new extracted files; nothing to commit."
+          fi

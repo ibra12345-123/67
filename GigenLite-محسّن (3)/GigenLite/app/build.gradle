@@ -1,0 +1,26 @@
+apply plugin: 'com.android.application'
+apply plugin: 'kotlin-android'
+
+android {
+    namespace 'com.gigenlite'
+    compileSdk 34
+    defaultConfig {
+        applicationId "com.gigenlite"
+        minSdk 24
+        targetSdk 34
+        versionCode 4
+        versionName "0.4"
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+    buildTypes { release { minifyEnabled false } }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    // يخدم ملفات الواجهة والألعاب من نفس الأصل (https://appassets.androidplatform.net) عشان تشتغل iframe/canvas بدون مشاكل file://
+    implementation 'androidx.webkit:webkit:1.9.0'
+}

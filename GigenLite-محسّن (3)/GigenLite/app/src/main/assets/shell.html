@@ -1054,6 +1054,17 @@ function loadGames(){
   var done=function(arr){
     if(seq!==loadSeq)return;
     games=arr||[];
+    if(!LAN){
+      var builtins=[
+        {id:'builtin-ash-and-iron',title:'رماد الحديد',desc:'لعبة بقاء ومغامرات ثلاثية الأبعاد — الفصول 1 إلى 6',genre:'بقاء',players:'1',color:'#c2410c',cat:'action',url:'https://raw.githubusercontent.com/ibra12345-123/67/main/'+encodeURIComponent('ash-and-iron-greenlight (2).html')},
+        {id:'builtin-battle-champions',title:'أبطال المعركة',desc:'أكشن ثلاثي الأبعاد بعشرة أطوار قتالية وخرائط متنوعة',genre:'أكشن',players:'1-2',color:'#1ea7ff',cat:'action',url:'https://raw.githubusercontent.com/ibra12345-123/67/main/'+encodeURIComponent('battle-champions-greenlight.html')},
+        {id:'builtin-jary-alwohoosh',title:'جري الوحوش',desc:'اركض عبر مراحل لا نهائية وتجنب هجمات الوحوش',genre:'أكشن',players:'1',color:'#ff5a36',cat:'action',url:'https://raw.githubusercontent.com/ibra12345-123/67/main/'+encodeURIComponent('jary-alwohoosh (2).html')},
+        {id:'builtin-last-command',title:'الأمر الأخير',desc:'مغامرة قصصية سينمائية عن سقوط المدن أمام ذكاء اصطناعي',genre:'مغامرة',players:'1',color:'#d97706',cat:'adventure',url:'https://raw.githubusercontent.com/ibra12345-123/67/main/'+encodeURIComponent('last-command-greenlight.html')},
+        {id:'builtin-milezero',title:'MILE ZERO - السفر الطويل',desc:'قيادة واستكشاف ثلاثي الأبعاد: أصلح سيارتك وانطلق في الطريق',genre:'قيادة',players:'1',color:'#e0a030',cat:'cars',url:'https://raw.githubusercontent.com/ibra12345-123/67/main/'+encodeURIComponent('milezero (5).html')},
+        {id:'builtin-someone-is-watching',title:'شخص ما يراقبك',desc:'قصة إثارة نفسية تفاعلية طويلة تحدد فيها مصيرك',genre:'غموض',players:'1',color:'#c83e37',cat:'horror',url:'https://raw.githubusercontent.com/ibra12345-123/67/main/'+encodeURIComponent('someone-is-watching-greenlight.html')}
+      ];
+      builtins.forEach(function(g){if(!games.some(function(x){return x.id===g.id;}))games.push(g);});
+    }
     if(LAN){ games.forEach(function(g){g.cat=matchCat(g.cat)||'other';}); refreshView(); return; }
     var p=load('gl-pending');
     if(p.cat){

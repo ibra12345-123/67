@@ -1,37 +1,48 @@
-name: Greenlight APK - Manual Build
+name: Extract GigenLite Optimized Archive
 
 on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  build:
-    name: Build Greenlight APK
+  extract:
+    name: Extract archive only
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
+      - name: Verify archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="GigenLite-محسّن (3).zip"
+          test -f "$ARCHIVE"
+          unzip -t "$ARCHIVE"
+          unzip -Z1 "$ARCHIVE" | tee /tmp/gigenlite-archive-files.txt
+          test -s /tmp/gigenlite-archive-files.txt
 
-      - name: Set up Gradle 8.2
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.2'
+      - name: Extract without deleting or overwriting existing files
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="GigenLite-محسّن (3).zip"
+          DEST="GigenLite-محسّن (3)"
+          mkdir -p "$DEST"
+          unzip -n "$ARCHIVE" -d "$DEST"
 
-      - name: Build debug APK
-        run: gradle -p "A B اليابني APK/GigenLite" assembleDebug --no-daemon
-
-      - name: Upload Greenlight APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Greenlight-debug-APK
-          path: "A B اليابني APK/GigenLite/app/build/outputs/apk/debug/app-debug.apk"
-          if-no-files-found: error
-          retention-days: 14
+      - name: Save extracted files in repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- "GigenLite-محسّن (3)/"
+          if ! git diff --cached --quiet; then
+            git commit -m "Extract GigenLite optimized archive"
+            git push
+          else
+            echo "No new extracted files; nothing to commit."
+          fi

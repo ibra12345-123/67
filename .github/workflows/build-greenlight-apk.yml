@@ -1,7 +1,10 @@
 name: Extract GigenLite Optimized Archive
 
 on:
-  workflow_dispatch:
+  push:
+    paths:
+      - "GigenLite-محسّن (3).zip"
+      - ".github/workflows/build-greenlight-apk.yml"
 
 permissions:
   contents: write

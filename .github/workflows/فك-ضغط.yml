@@ -1,11 +1,7 @@
 name: Extract GigenLite Optimized Archive (inspect existing archive)
 
 on:
-  push:
-    paths:
-      - "GigenLite-محسّن (6).zip"
-      - ".github/workflows/بناء-APK.yml"
-      - ".github/workflows/فك-ضغط.yml"
+  workflow_dispatch:
 
 permissions:
   contents: write

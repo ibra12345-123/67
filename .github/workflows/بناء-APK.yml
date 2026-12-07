@@ -96,3 +96,47 @@ jobs:
           path: "GigenLite-محسّن (6)/GigenLite/app/build/outputs/apk/debug/app-debug.apk"
           if-no-files-found: error
           retention-days: 30
+
+  verify-games-after-build:
+    name: Verify all game card downloads after build
+    needs: build
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check every external game card URL
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import re
+          import urllib.request
+          from pathlib import Path
+
+          shell = Path("GigenLite-محسّن (6)/GigenLite/app/src/main/assets/shell.html").read_text(encoding="utf-8")
+          match = re.search(r"var\s+EXTERNAL_GAMES\s*=\s*\[(.*?)\];", shell, re.S)
+          if not match:
+              raise SystemExit("ERROR: EXTERNAL_GAMES list was not found in shell.html")
+
+          urls = re.findall(r"url\s*:\s*'([^']+)'", match.group(1))
+          if not urls:
+              raise SystemExit("ERROR: No external game cards were found")
+
+          failed = []
+          for url in urls:
+              try:
+                  request = urllib.request.Request(url, headers={"User-Agent": "GigenLite-game-verifier"})
+                  with urllib.request.urlopen(request, timeout=30) as response:
+                      body = response.read(4096).lower()
+                      if response.status != 200 or (b"<html" not in body and b"<!doctype html" not in body):
+                          raise ValueError(f"unexpected response {response.status} or not HTML")
+                  print(f"OK  {url}")
+              except Exception as error:
+                  failed.append((url, str(error)))
+                  print(f"FAIL {url}: {error}")
+
+          print(f"Checked {len(urls)} game cards; {len(failed)} failed.")
+          if failed:
+              raise SystemExit(1)
+          PY

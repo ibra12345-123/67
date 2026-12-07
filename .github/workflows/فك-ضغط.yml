@@ -1,4 +1,4 @@
-name: Extract GigenLite Optimized Archive
+name: Extract GigenLite Optimized Archive (inspect existing archive)
 
 on:
   push:

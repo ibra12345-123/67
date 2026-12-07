@@ -88,7 +88,7 @@ jobs:
           from pathlib import Path
 
           shell = Path("GigenLite-محسّن (6)/GigenLite/app/src/main/assets/shell.html").read_text(encoding="utf-8")
-          match = re.search(r"var\s+EXTERNAL_GAMES\s*=\s*\\[(.*?)\\];", shell, re.S)
+          match = re.search(r"var\s+EXTERNAL_GAMES\s*=\s*\[(.*?)\];", shell, re.S)
           if not match:
               raise SystemExit("ERROR: EXTERNAL_GAMES list was not found in shell.html")
 

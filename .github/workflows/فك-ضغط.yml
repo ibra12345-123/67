@@ -3,7 +3,7 @@ name: Extract GigenLite Optimized Archive
 on:
   push:
     paths:
-      - "GigenLite-محسّن (3).zip"
+      - "GigenLite-محسّن (6).zip"
       - ".github/workflows/build-greenlight-apk.yml"
 
 permissions:
@@ -21,7 +21,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="GigenLite-محسّن (3).zip"
+          ARCHIVE="GigenLite-محسّن (6).zip"
           test -f "$ARCHIVE"
           unzip -t "$ARCHIVE"
           unzip -Z1 "$ARCHIVE" | tee /tmp/gigenlite-archive-files.txt
@@ -31,8 +31,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="GigenLite-محسّن (3).zip"
-          DEST="GigenLite-محسّن (3)"
+          ARCHIVE="GigenLite-محسّن (6).zip"
+          DEST="GigenLite-محسّن (6)"
           mkdir -p "$DEST"
           unzip -n "$ARCHIVE" -d "$DEST"
 

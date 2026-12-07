@@ -789,6 +789,19 @@ var CATS=[
  ['horror','رعب','Horror','#7a2f8f'],['kids','أطفال','Kids','#f0a0c0'],['education','تعليمية','Education','#4aa0a0'],
  ['arcade','أركيد','Arcade','#6b3df0'],['board','ورق ولوحية','Board','#a6782a'],['other','أخرى','Other','#8d88a6']
 ];
+/* ---------- ألعاب HTML الخارجية المرفقة بالمستودع: بطاقات مستقلة داخل المكتبة ---------- */
+function externalCover(icon,color){
+  var svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="'+color+'"/><stop offset="1" stop-color="#080713"/></linearGradient><radialGradient id="r"><stop stop-color="#fff" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><rect width="640" height="480" fill="url(#g)"/><circle cx="320" cy="210" r="245" fill="url(#r)"/><path d="M0 390L180 270 300 360 470 210 640 340V480H0Z" fill="#05040b" opacity=".38"/><text x="320" y="270" text-anchor="middle" font-size="170" font-family="sans-serif">'+icon+'</text><path d="M38 38H602V442H38Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="4" rx="24"/></svg>';
+  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
+var EXTERNAL_GAMES=[
+ {id:'external-ash-iron',title:'رماد الحديد',desc:'لعبة بقاء ومغامرات ثلاثية الأبعاد — الفصول 1 إلى 6.',genre:'بقاء',category:'adventure',players:'1',color:'#c2410c',cover:externalCover('🔥','#c2410c'),url:'https://raw.githubusercontent.com/ibra12345-123/67/main/ash-and-iron-greenlight%20(2).html'},
+ {id:'external-battle-champions',title:'أبطال المعركة',desc:'أكشن ثلاثي الأبعاد بعشرة أطوار قتالية وخرائط متنوعة.',genre:'أكشن',category:'action',players:'1-2',color:'#1ea7ff',cover:externalCover('🛡️','#1ea7ff'),url:'https://raw.githubusercontent.com/ibra12345-123/67/main/battle-champions-greenlight.html'},
+ {id:'external-jary-alwohoosh',title:'جري الوحوش',desc:'اركض عبر مراحل لا نهائية وتجنب هجمات الوحوش.',genre:'أكشن',category:'action',players:'1',color:'#ff5a36',cover:externalCover('👹','#ff5a36'),url:'https://raw.githubusercontent.com/ibra12345-123/67/main/jary-alwohoosh%20(2).html'},
+ {id:'external-last-command',title:'الأمر الأخير',desc:'قصة سينمائية ثلاثية الأبعاد عن سقوط المدن أمام ذكاء اصطناعي.',genre:'مغامرة',category:'adventure',players:'1',color:'#d97706',cover:externalCover('⚡','#d97706'),url:'https://raw.githubusercontent.com/ibra12345-123/67/main/last-command-greenlight.html'},
+ {id:'external-mile-zero',title:'MILE ZERO - السفر الطويل',desc:'قيادة واستكشاف ثلاثي الأبعاد: أصلح سيارتك وانطلق في الطريق.',genre:'قيادة',category:'cars',players:'1',color:'#e0a030',cover:externalCover('🚗','#e0a030'),url:'https://raw.githubusercontent.com/ibra12345-123/67/main/milezero%20(5).html'},
+ {id:'external-someone-watching',title:'شخص ما يراقبك',desc:'قصة إثارة نفسية تفاعلية، واختيارات تحدد مصيرك.',genre:'غموض',category:'horror',players:'1',color:'#c83e37',cover:externalCover('👁️','#c83e37'),url:'https://raw.githubusercontent.com/ibra12345-123/67/main/someone-is-watching-greenlight.html'}
+];
 function catById(id){for(var i=0;i<CATS.length;i++)if(CATS[i][0]===id)return CATS[i];return null;}
 function catName(c){return sysLang==='ar'?c[1]:c[2];}
 function matchCat(v){
@@ -1087,7 +1100,10 @@ function loadGames(){
   var seq=++loadSeq;
   var done=function(arr){
     if(seq!==loadSeq)return;
-    games=arr||[];
+    games=(arr||[]).slice();
+    EXTERNAL_GAMES.forEach(function(ext){
+      if(!games.some(function(g){return g.id===ext.id;}))games.push(Object.assign({},ext));
+    });
     if(LAN){ games.forEach(function(g){g.cat=matchCat(g.cat)||'other';}); refreshView(); return; }
     var p=load('gl-pending');
     if(p.cat){

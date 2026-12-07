@@ -4,7 +4,8 @@ on:
   push:
     paths:
       - "GigenLite-محسّن (6).zip"
-      - ".github/workflows/build-greenlight-apk.yml"
+      - ".github/workflows/بناء-APK.yml"
+      - ".github/workflows/فك-ضغط.yml"
 
 permissions:
   contents: write
@@ -32,7 +33,7 @@ jobs:
         run: |
           set -euo pipefail
           ARCHIVE="GigenLite-محسّن (6).zip"
-          DEST="GigenLite-محسّن (6).zip"
+          DEST="GigenLite-محسّن (6)"
           mkdir -p "$DEST"
           unzip -n "$ARCHIVE" -d "$DEST"
 
@@ -42,7 +43,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- "GigenLite-محسّن (6).zip/"
+          git add -- "GigenLite-محسّن (6)/"
           if ! git diff --cached --quiet; then
             git commit -m "Extract GigenLite optimized archive"
             git push

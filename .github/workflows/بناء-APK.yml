@@ -1,4 +1,4 @@
-name: بناء APK وفحص الألعاب
+name: Build GigenLite APK and verify external game cards
 
 on:
   workflow_dispatch:
@@ -19,74 +19,49 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
+          cache: gradle
 
       - name: Set up Android SDK 34
         uses: android-actions/setup-android@v3
         with:
           packages: "platform-tools platforms;android-34 build-tools;34.0.0"
 
-      - name: Verify Android project structure
-        shell: bash
-        run: |
-          PROJECT_DIR="GigenLite-محسّن (6)/GigenLite"
-          test -f "$PROJECT_DIR/app/src/main/assets/shell.html" || { echo "::error::ملف shell.html غير موجود في النسخة (6)"; exit 1; }
-          test -f "$PROJECT_DIR/settings.gradle" -o -f "$PROJECT_DIR/settings.gradle.kts" || { echo "::error::النسخة (6) تحتوي مجلد app كترقيع/إضافة فقط ولا تحتوي مشروع Android الأصلي (settings.gradle). دليل المطور يوضح أنها تُركّب فوق المشروع الأصلي. أضف ملفات المشروع الأصلي قبل بناء APK."; exit 1; }
-          test -f "$PROJECT_DIR/app/build.gradle" -o -f "$PROJECT_DIR/app/build.gradle.kts" || { echo "::error::ملف إعداد بناء app غير موجود؛ لا يمكن بناء APK من مجلد app وحده."; exit 1; }
-
       - name: Set up Gradle 8.2
         uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: "8.2"
 
+      - name: Verify Android project files
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT_DIR="GigenLite-محسّن (6)/GigenLite"
+          test -f "$PROJECT_DIR/settings.gradle"
+          test -f "$PROJECT_DIR/build.gradle"
+          test -f "$PROJECT_DIR/app/build.gradle"
+          test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+          test -f "$PROJECT_DIR/app/src/main/java/com/gigenlite/MainActivity.kt"
+          test -f "$PROJECT_DIR/app/src/main/java/com/gigenlite/GameStore.kt"
+          test -f "$PROJECT_DIR/app/src/main/java/com/gigenlite/GigenLitePresentation.kt"
+          test -f "$PROJECT_DIR/app/src/main/assets/shell.html"
+          test -f "$PROJECT_DIR/app/src/main/assets/pad.html"
+          test -f "$PROJECT_DIR/app/src/main/java/gigen/lite/web/GigenWebBridge.java"
+          echo "Android project structure verified."
+
       - name: Build debug APK
         working-directory: "GigenLite-محسّن (6)/GigenLite"
         run: gradle assembleDebug --no-daemon --stacktrace
-
-      - name: Verify every game card points to a downloadable HTML game
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          import re
-          import urllib.request
-          from pathlib import Path
-
-          shell = Path("GigenLite-محسّن (6)/GigenLite/app/src/main/assets/shell.html").read_text(encoding="utf-8")
-          match = re.search(r"var\s+EXTERNAL_GAMES\s*=\s*\[(.*?)\];", shell, re.S)
-          if not match:
-              raise SystemExit("ERROR: EXTERNAL_GAMES list was not found in shell.html")
-
-          urls = re.findall(r"url\s*:\s*'([^']+)'", match.group(1))
-          if not urls:
-              raise SystemExit("ERROR: No external game cards were found")
-
-          failed = []
-          for url in urls:
-              try:
-                  request = urllib.request.Request(url, headers={"User-Agent": "GigenLite-game-verifier"})
-                  with urllib.request.urlopen(request, timeout=30) as response:
-                      body = response.read(4096).lower()
-                      if response.status != 200 or b"<html" not in body and b"<!doctype html" not in body:
-                          raise ValueError(f"unexpected response {response.status} or not HTML")
-                  print(f"OK  {url}")
-              except Exception as error:
-                  failed.append((url, str(error)))
-                  print(f"FAIL {url}: {error}")
-
-          print(f"Checked {len(urls)} game cards; {len(failed)} failed.")
-          if failed:
-              raise SystemExit(1)
-          PY
 
       - name: Confirm APK exists
         shell: bash
         run: |
           APK="GigenLite-محسّن (6)/GigenLite/app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK" || { echo "::error::APK was not generated"; exit 1; }
+          test -s "$APK"
           ls -lh "$APK"
 
       - name: Upload APK
@@ -97,10 +72,8 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  verify-games-after-build:
-    name: Verify all game card downloads after build
-    needs: build
-    if: always()
+  verify-external-games:
+    name: Verify external game card downloads
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -115,11 +88,11 @@ jobs:
           from pathlib import Path
 
           shell = Path("GigenLite-محسّن (6)/GigenLite/app/src/main/assets/shell.html").read_text(encoding="utf-8")
-          match = re.search(r"var\s+EXTERNAL_GAMES\s*=\s*\[(.*?)\];", shell, re.S)
+          match = re.search(r"var\\s+EXTERNAL_GAMES\\s*=\\s*\\[(.*?)\\];", shell, re.S)
           if not match:
               raise SystemExit("ERROR: EXTERNAL_GAMES list was not found in shell.html")
 
-          urls = re.findall(r"url\s*:\s*'([^']+)'", match.group(1))
+          urls = re.findall(r"url\\s*:\\s*'([^']+)'", match.group(1))
           if not urls:
               raise SystemExit("ERROR: No external game cards were found")
 
@@ -136,7 +109,7 @@ jobs:
                   failed.append((url, str(error)))
                   print(f"FAIL {url}: {error}")
 
-          print(f"Checked {len(urls)} game cards; {len(failed)} failed.")
+          print(f"Checked {len(urls)} external game cards; {len(failed)} failed.")
           if failed:
               raise SystemExit(1)
           PY

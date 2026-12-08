@@ -1,6 +1,10 @@
-name: Extract GigenLite Optimized Archive (inspect existing archive)
+name: Extract GigenLite Optimized Archive (7)
 
 on:
+  push:
+    paths:
+      - "GigenLite-محسّن (7).zip"
+      - ".github/workflows/فك-ضغط.yml"
   workflow_dispatch:
 
 permissions:
@@ -14,12 +18,12 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Verify archive
+      - name: Verify new archive
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="GigenLite-محسّن (6).zip"
-          test -f "$ARCHIVE"
+          ARCHIVE="GigenLite-محسّن (7).zip"
+          test -s "$ARCHIVE"
           unzip -t "$ARCHIVE"
           unzip -Z1 "$ARCHIVE" | tee /tmp/gigenlite-archive-files.txt
           test -s /tmp/gigenlite-archive-files.txt
@@ -28,20 +32,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="GigenLite-محسّن (6).zip"
-          DEST="GigenLite-محسّن (6)"
+          ARCHIVE="GigenLite-محسّن (7).zip"
+          DEST="GigenLite-محسّن (7)"
           mkdir -p "$DEST"
           unzip -n "$ARCHIVE" -d "$DEST"
 
-      - name: Save extracted files in repository
+      - name: Save extracted files without deleting anything
         shell: bash
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- "GigenLite-محسّن (6)/"
+          git add -- "GigenLite-محسّن (7)/"
           if ! git diff --cached --quiet; then
-            git commit -m "Extract GigenLite optimized archive"
+            git commit -m "Extract GigenLite optimized archive (7)"
             git push
           else
             echo "No new extracted files; nothing to commit."

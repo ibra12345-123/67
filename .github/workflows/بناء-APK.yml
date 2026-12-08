@@ -1,15 +1,94 @@
-name: APK build disabled
+name: بناء APK - GigenLite المحسّن (7)
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - "GigenLite-محسّن (7)/GigenLite/app/**"
+      - ".github/workflows/بناء-APK.yml"
 
 permissions:
   contents: read
 
 jobs:
-  disabled:
-    name: APK build intentionally disabled
+  build:
+    name: Build GigenLite optimized APK
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+
     steps:
-      - name: Confirm no APK build is performed
-        run: echo "APK build is disabled. This workflow does not compile or package an APK."
+      - name: Checkout repository history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-34 build-tools;34.0.0"
+
+      - name: Prepare the existing GigenLite Android host project
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Use the last complete GigenLite Android project already present
+          # in this repository's history as the build host. Nothing is
+          # restored to or written into the repository working tree.
+          BASE_COMMIT="cefc955dd2423ac9f621289c9347ccf39871fc49"
+          SOURCE_APP="GigenLite-محسّن (7)/GigenLite/app"
+          BUILD_DIR="$RUNNER_TEMP/GigenLite-Android"
+
+          test -d "$SOURCE_APP/src/main"
+          git cat-file -e "$BASE_COMMIT:GigenLite-محسّن (6)/GigenLite/settings.gradle"
+          mkdir -p "$BUILD_DIR"
+          git archive "$BASE_COMMIT" "GigenLite-محسّن (6)/GigenLite" \
+            | tar -x --strip-components=2 -C "$BUILD_DIR"
+
+          # Overlay only the version 7 app files. Existing host files
+          # (launcher activity, manifest, resources and Gradle config)
+          # remain in the temporary build directory.
+          cp -a "$SOURCE_APP/." "$BUILD_DIR/app/"
+
+          test -f "$BUILD_DIR/settings.gradle"
+          test -f "$BUILD_DIR/app/build.gradle"
+          test -f "$BUILD_DIR/app/src/main/AndroidManifest.xml"
+          test -s "$BUILD_DIR/app/src/main/assets/shell.html"
+          test -f "$BUILD_DIR/app/src/main/java/gigen/lite/web/GigenWebBridge.java"
+          test -f "$BUILD_DIR/app/src/main/java/gigen/lite/web/GigenServer.java"
+
+          echo "GIGENLITE_BUILD_DIR=$BUILD_DIR" >> "$GITHUB_ENV"
+          echo "Prepared temporary Android host with version 7 app files."
+
+      - name: Set up Gradle 8.2
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: "8.2"
+
+      - name: Build debug APK
+        working-directory: ${{ runner.temp }}/GigenLite-Android
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Verify APK output
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$GIGENLITE_BUILD_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          mkdir -p "$RUNNER_TEMP/apk-output"
+          cp "$APK" "$RUNNER_TEMP/apk-output/GigenLite-optimized-7-debug.apk"
+          ls -lh "$RUNNER_TEMP/apk-output/GigenLite-optimized-7-debug.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GigenLite-optimized-7-debug-apk
+          path: "${{ runner.temp }}/apk-output/GigenLite-optimized-7-debug.apk"
+          if-no-files-found: error
+          retention-days: 30

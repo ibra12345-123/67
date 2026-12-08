@@ -1100,6 +1100,18 @@ function loadGames(){
   var done=function(arr){
     if(seq!==loadSeq)return;
     games=arr||[];
+    if(!LAN){
+      var externalGames=[
+        {id:'ext-ash-and-iron',title:'رماد الحديد',desc:'لعبة بقاء ومغامرات ثلاثية الأبعاد — الفصول 1 إلى 6.',genre:'بقاء',cat:'action',players:'1',color:'#c2410c',url:'https://raw.githubusercontent.com/ibra12345-123/67/main/ash-and-iron-greenlight%20(2).html'},
+        {id:'ext-battle-champions',title:'أبطال المعركة',desc:'أكشن ثلاثي الأبعاد بعشرة أطوار قتالية وخرائط متنوعة.',genre:'قتال',cat:'fighting',players:'1-2',color:'#1ea7ff',url:'https://raw.githubusercontent.com/ibra12345-123/67/main/battle-champions-greenlight.html'},
+        {id:'ext-jary-alwohoosh',title:'جري الوحوش',desc:'اركض عبر مراحل لا نهائية وتجنب الوحوش وواجه التحديات.',genre:'أكشن',cat:'action',players:'1',color:'#ff5a36',url:'https://raw.githubusercontent.com/ibra12345-123/67/main/jary-alwohoosh%20(2).html'},
+        {id:'ext-last-command',title:'الأمر الأخير',desc:'قصة سينمائية عن سقوط المدن أمام ذكاء اصطناعي خارج عن السيطرة.',genre:'مغامرة',cat:'adventure',players:'1',color:'#d97706',url:'https://raw.githubusercontent.com/ibra12345-123/67/main/last-command-greenlight.html'},
+        {id:'ext-milezero',title:'MILE ZERO — السفر الطويل',desc:'قيادة واستكشاف ثلاثي الأبعاد؛ أصلح سيارتك وانطلق في الطريق.',genre:'قيادة',cat:'cars',players:'1',color:'#e0a030',url:'https://raw.githubusercontent.com/ibra12345-123/67/main/milezero%20(5).html'},
+        {id:'ext-someone-is-watching',title:'شخص ما يراقبك',desc:'قصة إثارة نفسية تفاعلية؛ اكتشف من يراقبك وقرر مصيرك.',genre:'غموض',cat:'horror',players:'1',color:'#c83e37',url:'https://raw.githubusercontent.com/ibra12345-123/67/main/someone-is-watching-greenlight.html'}
+      ];
+      var existingIds=games.map(function(g){return g.id;});
+      externalGames.forEach(function(g){if(existingIds.indexOf(g.id)<0)games.push(g);});
+    }
     if(LAN){ games.forEach(function(g){g.cat=matchCat(g.cat)||'other';}); refreshView(); return; }
     var p=load('gl-pending');
     if(p.cat){

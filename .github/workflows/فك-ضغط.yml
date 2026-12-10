@@ -61,3 +61,5 @@ jobs:
           else
             echo "No app changes to commit."
           fi
+
+# Extraction-only workflow; APK building is intentionally disabled.

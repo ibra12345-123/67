@@ -1,0 +1,22 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "GigenLite"
+include(":app")
+
+// Keep the Android source directory separate from the repository-level
+// build configuration. The app module can be replaced independently.
+project(":app").projectDir = file("GigenLite-محسّن (7)/GigenLite/app")
+project(":app").buildFileName = "../../../app.gradle"

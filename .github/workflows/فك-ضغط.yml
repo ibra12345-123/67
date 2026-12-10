@@ -26,7 +26,7 @@ jobs:
           test -s "$ARCHIVE"
           unzip -t "$ARCHIVE"
           unzip -Z1 "$ARCHIVE" | tee /tmp/archive-files.txt
-          grep -q 'GigenLite-محسّن (7)/GigenLite/app/' /tmp/archive-files.txt
+          grep -Eq '(^|/)GigenLite/app/' /tmp/archive-files.txt || grep -Eq '(^|/)app/src/main/' /tmp/archive-files.txt
 
       - name: Replace the old app directory with the archive version
         shell: bash

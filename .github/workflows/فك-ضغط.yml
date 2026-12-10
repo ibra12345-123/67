@@ -1,9 +1,9 @@
-name: Extract GigenLite Optimized Archive (7)
+name: Extract GigenLite Optimized Archive (8)
 
 on:
   push:
     paths:
-      - "GigenLite-محسّن (7).zip"
+      - "GigenLite-محسّن (8).zip"
       - ".github/workflows/فك-ضغط.yml"
   workflow_dispatch:
 
@@ -12,42 +12,52 @@ permissions:
 
 jobs:
   extract:
-    name: Replace app from uploaded archive
+    name: Extract uploaded app archive only
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Verify uploaded archive
+      - name: Verify uploaded archive and locate app folder
+        id: locate
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="GigenLite-محسّن (7).zip"
+          ARCHIVE="GigenLite-محسّن (8).zip"
           test -s "$ARCHIVE"
           unzip -t "$ARCHIVE"
-          unzip -Z1 "$ARCHIVE" | tee /tmp/archive-files.txt
-          grep -Eq '(^|/)GigenLite/app/' /tmp/archive-files.txt || grep -Eq '(^|/)app/src/main/' /tmp/archive-files.txt
+          APP_ENTRY="$(unzip -Z1 "$ARCHIVE" | grep -m1 -E '(^|/)app/src/main/AndroidManifest.xml$')"
+          test -n "$APP_ENTRY"
+          APP_PREFIX="${APP_ENTRY%app/src/main/AndroidManifest.xml}"
+          echo "app_prefix=$APP_PREFIX" >> "$GITHUB_OUTPUT"
 
-      - name: Replace the old app directory with the archive version
+      - name: Replace app folder with the uploaded version
         shell: bash
+        env:
+          APP_PREFIX: ${{ steps.locate.outputs.app_prefix }}
         run: |
           set -euo pipefail
-          ARCHIVE="GigenLite-محسّن (7).zip"
-          DEST="GigenLite-محسّن (7)"
-          rm -rf "$DEST/GigenLite/app"
-          mkdir -p "$DEST"
-          unzip -n "$ARCHIVE" -d "$DEST"
+          ARCHIVE="GigenLite-محسّن (8).zip"
+          DEST="GigenLite-محسّن (7)/GigenLite/app"
+          TEMP="$RUNNER_TEMP/archive"
+          mkdir -p "$TEMP"
+          unzip -q "$ARCHIVE" -d "$TEMP"
+          SOURCE="$TEMP/${APP_PREFIX}app"
+          test -d "$SOURCE"
+          rm -rf "$DEST"
+          mkdir -p "$(dirname "$DEST")"
+          cp -a "$SOURCE" "$DEST"
 
-      - name: Commit extracted app files
+      - name: Commit extracted app files only
         shell: bash
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- "GigenLite-محسّن (7)/"
+          git add -- "GigenLite-محسّن (7)/GigenLite/app/"
           if ! git diff --cached --quiet; then
-            git commit -m "Replace GigenLite app from uploaded archive"
+            git commit -m "Extract uploaded GigenLite app archive (8)"
             git push
           else
-            echo "Archive extraction produced no changes."
+            echo "No app changes to commit."
           fi

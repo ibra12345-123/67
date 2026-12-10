@@ -26,9 +26,9 @@ jobs:
           ARCHIVE="GigenLite-محسّن (8).zip"
           test -s "$ARCHIVE"
           unzip -t "$ARCHIVE"
-          APP_ENTRY="$(unzip -Z1 "$ARCHIVE" | grep -m1 -E '(^|/)app/src/main/AndroidManifest.xml$')"
+          APP_ENTRY="$(unzip -Z1 "$ARCHIVE" | grep -m1 -E '(^|/)app/src/main/$')"
           test -n "$APP_ENTRY"
-          APP_PREFIX="${APP_ENTRY%app/src/main/AndroidManifest.xml}"
+          APP_PREFIX="${APP_ENTRY%app/src/main/}"
           echo "app_prefix=$APP_PREFIX" >> "$GITHUB_OUTPUT"
 
       - name: Replace app folder with the uploaded version

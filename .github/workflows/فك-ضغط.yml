@@ -12,32 +12,33 @@ permissions:
 
 jobs:
   extract:
-    name: Extract archive only
+    name: Replace app from uploaded archive
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Verify new archive
+      - name: Verify uploaded archive
         shell: bash
         run: |
           set -euo pipefail
           ARCHIVE="GigenLite-محسّن (7).zip"
           test -s "$ARCHIVE"
           unzip -t "$ARCHIVE"
-          unzip -Z1 "$ARCHIVE" | tee /tmp/gigenlite-archive-files.txt
-          test -s /tmp/gigenlite-archive-files.txt
+          unzip -Z1 "$ARCHIVE" | tee /tmp/archive-files.txt
+          grep -q 'GigenLite-محسّن (7)/GigenLite/app/' /tmp/archive-files.txt
 
-      - name: Extract without deleting or overwriting existing files
+      - name: Replace the old app directory with the archive version
         shell: bash
         run: |
           set -euo pipefail
           ARCHIVE="GigenLite-محسّن (7).zip"
           DEST="GigenLite-محسّن (7)"
+          rm -rf "$DEST/GigenLite/app"
           mkdir -p "$DEST"
           unzip -n "$ARCHIVE" -d "$DEST"
 
-      - name: Save extracted files without deleting anything
+      - name: Commit extracted app files
         shell: bash
         run: |
           set -euo pipefail
@@ -45,8 +46,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -- "GigenLite-محسّن (7)/"
           if ! git diff --cached --quiet; then
-            git commit -m "Extract GigenLite optimized archive (7)"
+            git commit -m "Replace GigenLite app from uploaded archive"
             git push
           else
-            echo "No new extracted files; nothing to commit."
+            echo "Archive extraction produced no changes."
           fi

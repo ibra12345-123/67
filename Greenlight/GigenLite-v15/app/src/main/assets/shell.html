@@ -1371,6 +1371,15 @@ function back(){
   return false;
 }
 
+/* ---------- ألعاب خارجية محفوظة في المستودع ---------- */
+var EXTERNAL_GAMES=[
+  {id:'ext-milezero',title:'MILE ZERO - السفر الطويل',desc:'تجربة قيادة وسباق خارجية.',genre:'racing',cat:'racing',players:'1',color:'#d97732',url:'https://raw.githubusercontent.com/ibra12345-123/67/main/milezero%20(5).html'},
+  {id:'ext-ash-iron',title:'رماد الحديد',desc:'مغامرة خارجية بعالم مليء بالتحديات.',genre:'adventure',cat:'adventure',players:'1',color:'#9a633c',url:'https://raw.githubusercontent.com/ibra12345-123/67/main/ash-and-iron-greenlight%20(2).html'},
+  {id:'ext-battle-champions',title:'أبطال المعركة',desc:'مواجهات وقتال في لعبة خارجية.',genre:'fighting',cat:'fighting',players:'1',color:'#c83d55',url:'https://raw.githubusercontent.com/ibra12345-123/67/main/battle-champions-greenlight.html'},
+  {id:'ext-jary-alwohoosh',title:'جري الوحوش',desc:'لعبة جري وأركيد سريعة.',genre:'arcade',cat:'arcade',players:'1',color:'#6b3df0',url:'https://raw.githubusercontent.com/ibra12345-123/67/main/jary-alwohoosh%20(2).html'},
+  {id:'ext-last-command',title:'الأمر الأخير',desc:'لعبة استراتيجية وتحديات.',genre:'strategy',cat:'strategy',players:'1',color:'#6a74c8',url:'https://raw.githubusercontent.com/ibra12345-123/67/main/last-command-greenlight.html'},
+  {id:'ext-someone-watching',title:'شخص ما يراقبك',desc:'تجربة رعب وتشويق خارجية.',genre:'horror',cat:'horror',players:'1',color:'#7a2f8f',url:'https://raw.githubusercontent.com/ibra12345-123/67/main/someone-is-watching-greenlight.html'}
+];
 /* ---------- الألعاب: من التطبيق، أو من استضافة الجوال إذا كنا في المتصفح ---------- */
 var loadSeq=0;
 function refreshView(){ if(view==='store'){renderStore();renderHints();} else renderDeck(); }
@@ -1378,7 +1387,7 @@ function loadGames(){
   var seq=++loadSeq;
   var done=function(arr){
     if(seq!==loadSeq)return;
-    games=arr||[];
+    games=(arr||[]).concat(LAN?[]:EXTERNAL_GAMES.map(function(g){return Object.assign({},g);}));
     if(LAN){ games.forEach(function(g){g.cat=matchCat(g.cat)||'other';}); refreshView(); return; }
     var p=load('gl-pending');
     if(p.cat){

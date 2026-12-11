@@ -9,7 +9,7 @@ on:
       - '*.zip'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   extract:
@@ -18,6 +18,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Extract the single ZIP into Greenlight
         shell: bash
@@ -32,3 +34,17 @@ jobs:
           mkdir -p Greenlight
           unzip -oq "${zip_files[0]}" -d Greenlight
           echo "Extracted ${zip_files[0]} into Greenlight/"
+
+      - name: Save Greenlight permanently in the repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- Greenlight
+          if git diff --cached --quiet; then
+            echo "Greenlight already matches the extracted ZIP; no commit needed."
+          else
+            git commit -m "Extract ZIP into Greenlight"
+            git push
+          fi

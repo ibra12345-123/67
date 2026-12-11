@@ -23,7 +23,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="GigenLite-fixed-14 (1).zip"
+          ARCHIVE="GigenLite-v15-3files (1).zip"
           test -s "$ARCHIVE"
           unzip -t "$ARCHIVE"
           APP_ENTRY="$(unzip -Z1 "$ARCHIVE" | grep -m1 -E '(^|/)app/src/main/')"
@@ -37,8 +37,8 @@ jobs:
           APP_PREFIX: ${{ steps.locate.outputs.app_prefix }}
         run: |
           set -euo pipefail
-          ARCHIVE="GigenLite-fixed-14 (1).zip"
-          DEST="GigenLite-محسّن (7)/GigenLite/app"
+          ARCHIVE="GigenLite-v15-3files (1).zip"
+          DEST="GigenLite-/GigenLite/app"
           TEMP="$RUNNER_TEMP/archive"
           mkdir -p "$TEMP"
           unzip -q "$ARCHIVE" -d "$TEMP"

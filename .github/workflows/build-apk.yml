@@ -1,0 +1,71 @@
+name: بناء APK شامل
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/build-apk.yml'
+      - 'GigenLite-محسّن (7)/GigenLite/app/**'
+      - 'GigenLite-محسّن (7)/GigenLite/gradle/**'
+      - '*.html'
+      - 'app.gradle'
+      - 'build.gradle'
+      - 'settings.gradle'
+      - 'gradle.properties'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.2.1'
+
+      - name: Package all external game HTML files
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_ASSETS="GigenLite-محسّن (7)/GigenLite/app/src/main/assets"
+          mkdir -p "$APP_ASSETS/external-games"
+          shopt -s nullglob
+          game_files=( ./*.html )
+          if (( ${#game_files[@]} == 0 )); then
+            echo "No root-level game HTML files found."
+            exit 1
+          fi
+          for file in "${game_files[@]}"; do
+            cp -- "$file" "$APP_ASSETS/external-games/"
+          done
+          echo "Packaged ${#game_files[@]} external game HTML files:"
+          printf ' - %s\n' "${game_files[@]}"
+
+      - name: Build debug APK
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GigenLite-debug-APK
+          path: GigenLite-محسّن (7)/GigenLite/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14

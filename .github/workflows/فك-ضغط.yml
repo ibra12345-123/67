@@ -1,9 +1,9 @@
-name: Extract GigenLite Optimized Archive (8)
+name: Extract GigenLite app archive
 
 on:
   push:
     paths:
-      - "GigenLite-محسّن (8).zip"
+      - "GigenLite-fixed-14 (1).zip"
       - ".github/workflows/فك-ضغط.yml"
   workflow_dispatch:
 
@@ -18,26 +18,26 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Verify uploaded archive and locate app folder
+      - name: Verify archive and locate app folder
         id: locate
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="GigenLite-محسّن (8).zip"
+          ARCHIVE="GigenLite-fixed-14 (1).zip"
           test -s "$ARCHIVE"
           unzip -t "$ARCHIVE"
-          APP_ENTRY="$(unzip -Z1 "$ARCHIVE" | grep -m1 -E '(^|/)app/src/main/$')"
+          APP_ENTRY="$(unzip -Z1 "$ARCHIVE" | grep -m1 -E '(^|/)app/src/main/')"
           test -n "$APP_ENTRY"
-          APP_PREFIX="${APP_ENTRY%app/src/main/}"
+          APP_PREFIX="${APP_ENTRY%%app/src/main/*}"
           echo "app_prefix=$APP_PREFIX" >> "$GITHUB_OUTPUT"
 
-      - name: Replace app folder with the uploaded version
+      - name: Replace app folder with uploaded version
         shell: bash
         env:
           APP_PREFIX: ${{ steps.locate.outputs.app_prefix }}
         run: |
           set -euo pipefail
-          ARCHIVE="GigenLite-محسّن (8).zip"
+          ARCHIVE="GigenLite-fixed-14 (1).zip"
           DEST="GigenLite-محسّن (7)/GigenLite/app"
           TEMP="$RUNNER_TEMP/archive"
           mkdir -p "$TEMP"
@@ -56,10 +56,10 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -- "GigenLite-محسّن (7)/GigenLite/app/"
           if ! git diff --cached --quiet; then
-            git commit -m "Extract uploaded GigenLite app archive (8)"
+            git commit -m "Extract uploaded GigenLite-fixed-14 app archive"
             git push
           else
             echo "No app changes to commit."
           fi
 
-# Extraction-only workflow; APK building is intentionally disabled.
+# Extraction only. APK build is intentionally not part of this workflow.

@@ -310,6 +310,38 @@ input,textarea{-webkit-user-select:text;user-select:text}
 #host .hostbtns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
 #host .btn{font-size:clamp(14px,2vw,22px);padding:clamp(8px,1.4vw,14px) clamp(16px,3vw,34px)}
 .chip.ok#webbtn{border-color:#41e08a88;color:#b9ffd9}
+
+/* بطاقات الألعاب الخارجية: لكل لعبة بصمة بصرية مستقلة حسب هويتها */
+.card.game-card .face{isolation:isolate;border:1px solid #ffffff20}
+.card.game-card .art{height:292px}
+.card.game-card .art::before{z-index:2;inset:-35%;opacity:.32;mix-blend-mode:screen}
+.card.game-card .cover{transition:transform .55s,filter .45s;filter:saturate(1.16) contrast(1.04)}
+.card.game-card.focus .cover{transform:scale(1.055)}
+.card.game-card .plate{border-color:color-mix(in srgb,var(--c1) 55%,#ffffff22);box-shadow:inset 0 1px 0 #ffffff18,0 8px 22px #0008}
+.card.game-card .genre{border-color:color-mix(in srgb,var(--c1) 70%,#ffffff44)}
+.card.game-card.skin-1 .face{border-radius:30px 12px 30px 12px}
+.card.game-card.skin-1 .frame{border-radius:34px 16px 34px 16px;padding:5px}
+.card.game-card.skin-1 .art{clip-path:polygon(0 0,100% 0,100% 88%,0 100%)}
+.card.game-card.skin-1 .plate{border-radius:8px 22px 8px 22px}
+.card.game-card.skin-2 .face{border-radius:18px 32px 18px 32px}
+.card.game-card.skin-2 .frame{border-radius:22px 36px 22px 36px;padding:5px}
+.card.game-card.skin-2 .art{clip-path:polygon(0 0,100% 0,100% 100%,12% 91%)}
+.card.game-card.skin-2 .cover{filter:saturate(1.35) contrast(1.08)}
+.card.game-card.skin-3 .face{border-radius:38px 38px 14px 14px}
+.card.game-card.skin-3 .frame{border-radius:42px 42px 18px 18px;padding:5px}
+.card.game-card.skin-3 .art{clip-path:ellipse(78% 72% at 50% 28%)}
+.card.game-card.skin-3 .plate{border-radius:22px 22px 12px 12px}
+.card.game-card.skin-4 .face{border-radius:12px 28px 12px 28px}
+.card.game-card.skin-4 .frame{border-radius:16px 32px 16px 32px;padding:5px}
+.card.game-card.skin-4 .art{clip-path:polygon(0 0,100% 0,92% 100%,8% 91%)}
+.card.game-card.skin-4 .cover{filter:saturate(1.05) contrast(1.15)}
+.card.game-card.skin-5 .face{border-radius:24px 24px 40px 10px}
+.card.game-card.skin-5 .frame{border-radius:28px 28px 44px 14px;padding:5px}
+.card.game-card.skin-5 .art{clip-path:polygon(0 0,100% 0,100% 88%,50% 100%,0 88%)}
+.card.game-card.skin-5 .plate{border-radius:14px 14px 28px 8px}
+.card.game-card.skin-0 .art{clip-path:polygon(0 0,100% 0,100% 94%,0 94%)}
+.card.game-card .plate h3{display:flex;align-items:center;min-height:32px}
+.card.game-card .plate p{border-right:3px solid var(--c1);padding-right:9px}
 </style>
 </head>
 <body>
@@ -1181,11 +1213,12 @@ function setAxes(id,a,slot){
 /* ---------- المكتبة ---------- */
 function allItems(){var l=catGames(curCat);return LAN?l:l.concat([{id:'__add',add:true}]);}
 function mk(cls,parent,txt){var e=document.createElement('div');e.className=cls;if(txt!=null)e.textContent=txt;if(parent)parent.appendChild(e);return e;}
+function gameCardSkin(g){var v=String(g.id||g.title||'game'),h=0;for(var i=0;i<v.length;i++)h=(h*31+v.charCodeAt(i))|0;return Math.abs(h)%6;}
 function renderDeck(){
   var deck=$('deck'); deck.innerHTML='';
   var items=allItems();
   items.forEach(function(g,i){
-    var c=mk('card'+(g.add?' add':''),deck); c.dataset.i=i;
+    var c=mk('card'+(g.add?' add':' game-card'),deck); c.dataset.i=i; if(!g.add){c.classList.add('skin-'+gameCardSkin(g));if(g.cat)c.classList.add('genre-'+String(g.cat).replace(/[^a-z0-9_-]/gi,''));}
     var fr=mk('frame',c), face=mk('face',fr);
     if(g.add){
       mk('plus',face,'+'); mk('',face).outerHTML='<h3>إضافة لعبة</h3>';

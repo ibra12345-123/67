@@ -1,0 +1,11 @@
+هذي 3 ملفات فقط. انسخ كل ملف مكان نفس الملف عندك (استبدال ملف بملف)، ولا تستبدل مجلدات كاملة:
+
+1) app/src/main/assets/shell.html
+2) app/src/main/java/gigen/lite/web/GigenServer.java
+3) app/src/main/java/gigen/lite/web/GigenWebBridge.java
+
+الملفين الثانيين (GigenRecordActivity و GigenRecordService) ما تغيّروا، خلّهم زي ما هم.
+باقي ملفات تطبيقك (الـ Activity والـ manifest وغيرها) ما تلمسها.
+
+الإصلاح الأساسي في هذي النسخة: اليد صارت تظهر حتى لو التطبيق ما فيه واجهة أندرويد (Android)، وتظهر عمودي وأفقي.
+لو طلع أي خطأ جافاسكربت على جوالك بيطلع شريط أحمر فوق فيه نص الخطأ، صوّره وأرسله.

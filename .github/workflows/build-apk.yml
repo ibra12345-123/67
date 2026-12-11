@@ -10,6 +10,7 @@ on:
       - 'GigenLite-محسّن (7)/GigenLite/app/**'
       - 'GigenLite-محسّن (7)/GigenLite/gradle/**'
       - '*.html'
+      - '*.zip'
       - 'app.gradle'
       - 'build.gradle'
       - 'settings.gradle'
@@ -41,6 +42,20 @@ jobs:
         with:
           gradle-version: '8.2.1'
 
+      - name: Extract the single ZIP into Greenlight
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          zip_files=( ./*.zip )
+          if (( ${#zip_files[@]} != 1 )); then
+            echo "Expected exactly one ZIP in the repository root; found ${#zip_files[@]}."
+            exit 1
+          fi
+          mkdir -p Greenlight
+          unzip -oq "${zip_files[0]}" -d Greenlight
+          echo "Extracted ${zip_files[0]} into Greenlight/"
+
       - name: Package all external game HTML files
         shell: bash
         run: |
@@ -57,7 +72,7 @@ jobs:
             cp -- "$file" "$APP_ASSETS/external-games/"
           done
           echo "Packaged ${#game_files[@]} external game HTML files:"
-          printf ' - %s\n' "${game_files[@]}"
+          printf ' - %s\\n' "${game_files[@]}"
 
       - name: Build debug APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug

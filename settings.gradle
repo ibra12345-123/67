@@ -16,7 +16,6 @@ dependencyResolutionManagement {
 rootProject.name = "GigenLite"
 include(":app")
 
-// Keep the Android source directory separate from the repository-level
-// build configuration. The app module can be replaced independently.
-project(":app").projectDir = file("GigenLite-محسّن (7)/GigenLite/app")
+// التطبيق الفعلي محفوظ داخل Greenlight.
+project(":app").projectDir = file("Greenlight/GigenLite-v15/app")
 project(":app").buildFileName = "../../../app.gradle"

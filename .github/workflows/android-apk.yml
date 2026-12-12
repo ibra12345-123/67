@@ -33,6 +33,18 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: Bundle built-in games
+        run: |
+          mkdir -p Greenlight/GigenLite-v15/app/src/main/assets/games
+          cp "ash-and-iron-greenlight (2).html" Greenlight/GigenLite-v15/app/src/main/assets/games/
+          cp "battle-champions-greenlight.html" Greenlight/GigenLite-v15/app/src/main/assets/games/
+          cp "jary-alwohoosh (2).html" Greenlight/GigenLite-v15/app/src/main/assets/games/
+          cp "last-command-greenlight.html" Greenlight/GigenLite-v15/app/src/main/assets/games/
+          cp "milezero (5).html" Greenlight/GigenLite-v15/app/src/main/assets/games/
+          cp "someone-is-watching-greenlight.html" Greenlight/GigenLite-v15/app/src/main/assets/games/
+          test "$(find Greenlight/GigenLite-v15/app/src/main/assets/games -maxdepth 1 -name '*.html' | wc -l)" -eq 6
+          du -h Greenlight/GigenLite-v15/app/src/main/assets/games/*.html
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 

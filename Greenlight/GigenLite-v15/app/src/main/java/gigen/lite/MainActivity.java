@@ -128,14 +128,29 @@ public class MainActivity extends Activity {
         String prefix = "https://appassets.androidplatform.net/games/";
         if (url == null || !url.startsWith(prefix)) return null;
         String name = url.substring(prefix.length()).split("[?#]", 2)[0];
-        if (!name.matches("[a-f0-9-]{20,40}\\.html")) return null;
-        File file = new File(new File(getFilesDir(), "games"), name);
         try {
-            if (!file.isFile()) return new WebResourceResponse("text/plain", "UTF-8",
-                    404, "Not Found", null, new ByteArrayInputStream(new byte[0]));
+            InputStream stream;
+            if (name.matches("[a-f0-9-]{20,40}\\.html")) {
+                File file = new File(new File(getFilesDir(), "games"), name);
+                if (!file.isFile()) throw new java.io.FileNotFoundException(name);
+                stream = new FileInputStream(file);
+            } else {
+                // Built-in games are bundled into the APK by the build workflow.
+                String[] bundled = {
+                    "ash-and-iron-greenlight (2).html",
+                    "battle-champions-greenlight.html",
+                    "jary-alwohoosh (2).html",
+                    "last-command-greenlight.html",
+                    "milezero (5).html",
+                    "someone-is-watching-greenlight.html"
+                };
+                boolean allowed = false;
+                for (String item : bundled) if (item.equals(name)) { allowed = true; break; }
+                if (!allowed) throw new java.io.FileNotFoundException(name);
+                stream = getAssets().open("games/" + name);
+            }
             return new WebResourceResponse("text/html", "UTF-8", 200, "OK",
-                    java.util.Collections.singletonMap("Access-Control-Allow-Origin", "*"),
-                    new FileInputStream(file));
+                    java.util.Collections.singletonMap("Access-Control-Allow-Origin", "*"), stream);
         } catch (Exception e) {
             return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
                     null, new ByteArrayInputStream(new byte[0]));

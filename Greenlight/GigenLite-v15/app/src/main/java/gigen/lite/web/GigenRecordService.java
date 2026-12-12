@@ -16,6 +16,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.os.IBinder;
+import android.os.ParcelFileDescriptor;
 import android.provider.MediaStore;
 import android.webkit.WebView;
 
@@ -37,6 +38,7 @@ public class GigenRecordService extends Service {
     private Uri outputUri;
     private File legacyFile;
     private FileDescriptor outputDescriptor;
+    private ParcelFileDescriptor outputPfd;
     private static volatile WebView targetWebView;
 
     public static void setTarget(WebView view) {
@@ -160,7 +162,9 @@ public class GigenRecordService extends Service {
             outputUri = getContentResolver().insert(
                     MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values);
             if (outputUri == null) throw new IllegalStateException("Cannot create recording");
-            outputDescriptor = getContentResolver().openFileDescriptor(outputUri, "w").getFileDescriptor();
+            outputPfd = getContentResolver().openFileDescriptor(outputUri, "w");
+            if (outputPfd == null) throw new IllegalStateException("Cannot open recording output");
+            outputDescriptor = outputPfd.getFileDescriptor();
         } else {
             File dir = new File(getExternalFilesDir(Environment.DIRECTORY_MOVIES), "GigenLite");
             if (!dir.exists() && !dir.mkdirs()) throw new IllegalStateException("Cannot create output folder");
@@ -200,11 +204,14 @@ public class GigenRecordService extends Service {
             recorder = null;
         }
         if (projection != null) {
-            try { projection.stop(); } catch (Exception ignored) {}
+            MediaProjection oldProjection = projection;
             projection = null;
+            try { oldProjection.stop(); } catch (Exception ignored) {}
         }
-        if (outputDescriptor != null) {
-            try { outputDescriptor = null; } catch (Exception ignored) {}
+        if (outputPfd != null) {
+            try { outputPfd.close(); } catch (Exception ignored) {}
+            outputPfd = null;
+            outputDescriptor = null;
         }
     }
 

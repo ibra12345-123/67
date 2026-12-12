@@ -107,9 +107,11 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (customView != null) {
-            if (webView.getWebChromeClient() != null) {
-                webView.getWebChromeClient().onHideCustomView();
-            }
+            if (customViewCallback != null) customViewCallback.onCustomViewHidden();
+            customView = null;
+            customViewCallback = null;
+            setContentView(webView);
+            hideSystemUi();
             return;
         }
         if (webView != null && webView.canGoBack()) webView.goBack();

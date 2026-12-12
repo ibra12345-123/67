@@ -128,6 +128,7 @@ public class MainActivity extends Activity {
         String prefix = "https://appassets.androidplatform.net/games/";
         if (url == null || !url.startsWith(prefix)) return null;
         String name = url.substring(prefix.length()).split("[?#]", 2)[0];
+        name = Uri.decode(name);
         try {
             InputStream stream;
             if (name.matches("[a-f0-9-]{20,40}\\.html")) {

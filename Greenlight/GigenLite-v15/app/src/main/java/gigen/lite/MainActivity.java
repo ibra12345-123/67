@@ -260,14 +260,16 @@ public class MainActivity extends Activity {
             if (id == null || !id.matches("[a-f0-9-]{20,40}")) return;
             File file = new File(new File(getFilesDir(), "games"), id + ".html");
             if (file.exists()) file.delete();
-            SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-            JSONArray old = new JSONArray(prefs.getString(GAMES_KEY, "[]"));
-            JSONArray next = new JSONArray();
-            for (int i = 0; i < old.length(); i++) {
-                JSONObject item = old.optJSONObject(i);
-                if (item != null && !id.equals(item.optString("id"))) next.put(item);
-            }
-            prefs.edit().putString(GAMES_KEY, next.toString()).apply();
+            try {
+                SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+                JSONArray old = new JSONArray(prefs.getString(GAMES_KEY, "[]"));
+                JSONArray next = new JSONArray();
+                for (int i = 0; i < old.length(); i++) {
+                    JSONObject item = old.optJSONObject(i);
+                    if (item != null && !id.equals(item.optString("id"))) next.put(item);
+                }
+                prefs.edit().putString(GAMES_KEY, next.toString()).apply();
+            } catch (Exception ignored) {}
         }
 
         @JavascriptInterface

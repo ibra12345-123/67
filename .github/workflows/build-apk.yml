@@ -5,15 +5,15 @@ on:
   push:
     branches: [main]
     paths:
-      - 'GigenLite-full-v18 (1).zip'
+      - '*.zip'
       - '.github/workflows/build-apk.yml'
 
 permissions:
   contents: write
 
-# For the next upload, edit only these two values.
+# The ZIP is detected automatically from the repository root.
+# Extracted files always go into this folder.
 env:
-  ZIP_FILE: 'GigenLite-full-v18 (1).zip'
   OUTPUT_DIR: 'Greenlight'
 
 jobs:
@@ -26,18 +26,25 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Validate and extract archive
+      - name: Find, validate and extract the uploaded archive
         shell: bash
         run: |
           set -euo pipefail
+          shopt -s nullglob
+          zip_files=( ./*.zip )
+          if (( ${#zip_files[@]} != 1 )); then
+            echo "::error::Expected exactly one ZIP file in the repository root; found ${#zip_files[@]}."
+            printf 'Found: %s\n' "${zip_files[@]}"
+            exit 1
+          fi
+          ZIP_FILE="${zip_files[0]}"
           test -s "$ZIP_FILE"
           unzip -t "$ZIP_FILE"
           TEMP_DIR="$RUNNER_TEMP/greenlight-extract"
           rm -rf "$TEMP_DIR" "$OUTPUT_DIR"
           mkdir -p "$TEMP_DIR" "$OUTPUT_DIR"
           unzip -q "$ZIP_FILE" -d "$TEMP_DIR"
-          # If the ZIP contains one top-level folder, place that folder's
-          # contents directly inside OUTPUT_DIR; otherwise preserve its layout.
+          # Flatten a single wrapper directory, otherwise preserve the archive layout.
           shopt -s dotglob nullglob
           entries=("$TEMP_DIR"/*)
           if (( ${#entries[@]} == 1 )) && [[ -d "${entries[0]}" ]]; then
@@ -46,7 +53,7 @@ jobs:
             cp -a "$TEMP_DIR"/. "$OUTPUT_DIR"/
           fi
           test -n "$(find "$OUTPUT_DIR" -mindepth 1 -print -quit)"
-          echo "Extracted $ZIP_FILE into $OUTPUT_DIR/"
+          echo "Successfully extracted $ZIP_FILE into $OUTPUT_DIR/"
 
       - name: Commit extracted Greenlight files
         shell: bash
@@ -57,7 +64,10 @@ jobs:
           git add -A -- "$OUTPUT_DIR"
           if git diff --cached --quiet; then
             echo "Greenlight is already up to date."
-          else
-            git commit -m "Extract latest archive into Greenlight"
-            git push
+            exit 0
           fi
+          git commit -m "Extract latest archive into Greenlight"
+          # Incorporate any repository commits made while extraction was running.
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main

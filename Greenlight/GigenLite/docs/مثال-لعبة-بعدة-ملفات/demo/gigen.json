@@ -1,0 +1,1 @@
+{"entry": "index.html", "files": ["img/sprite.png", "sound/hit.wav", "data/levels.json", "img/bg.png", "style.css", "game.js"], "title": "لعبة الحزمة", "desc": "لعبة تجريبية بعدة ملفات", "category": "arcade", "players": "1-4", "color": "#e8503a", "split": true}

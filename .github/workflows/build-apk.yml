@@ -1,20 +1,24 @@
-name: فك ضغط Greenlight فقط
+name: Extract Greenlight archive
 
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
     paths:
+      - 'GigenLite-full-v18 (1).zip'
       - '.github/workflows/build-apk.yml'
-      - '*.zip'
 
 permissions:
   contents: write
 
+# For the next upload, edit only these two values.
+env:
+  ZIP_FILE: 'GigenLite-full-v18 (1).zip'
+  OUTPUT_DIR: 'Greenlight'
+
 jobs:
   extract:
-    name: Extract ZIP only
+    name: Extract ZIP into Greenlight
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -22,30 +26,38 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Extract the single ZIP into Greenlight
+      - name: Validate and extract archive
         shell: bash
         run: |
           set -euo pipefail
-          shopt -s nullglob
-          zip_files=( ./*.zip )
-          if (( ${#zip_files[@]} != 1 )); then
-            echo "Expected exactly one ZIP in the repository root; found ${#zip_files[@]}."
-            exit 1
+          test -s "$ZIP_FILE"
+          unzip -t "$ZIP_FILE"
+          TEMP_DIR="$RUNNER_TEMP/greenlight-extract"
+          rm -rf "$TEMP_DIR" "$OUTPUT_DIR"
+          mkdir -p "$TEMP_DIR" "$OUTPUT_DIR"
+          unzip -q "$ZIP_FILE" -d "$TEMP_DIR"
+          # If the ZIP contains one top-level folder, place that folder's
+          # contents directly inside OUTPUT_DIR; otherwise preserve its layout.
+          shopt -s dotglob nullglob
+          entries=("$TEMP_DIR"/*)
+          if (( ${#entries[@]} == 1 )) && [[ -d "${entries[0]}" ]]; then
+            cp -a "${entries[0]}"/. "$OUTPUT_DIR"/
+          else
+            cp -a "$TEMP_DIR"/. "$OUTPUT_DIR"/
           fi
-          mkdir -p Greenlight
-          unzip -oq "${zip_files[0]}" -d Greenlight
-          echo "Extracted ${zip_files[0]} into Greenlight/"
+          test -n "$(find "$OUTPUT_DIR" -mindepth 1 -print -quit)"
+          echo "Extracted $ZIP_FILE into $OUTPUT_DIR/"
 
-      - name: Save Greenlight permanently in the repository
+      - name: Commit extracted Greenlight files
         shell: bash
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- Greenlight
+          git add -A -- "$OUTPUT_DIR"
           if git diff --cached --quiet; then
-            echo "Greenlight already matches the extracted ZIP; no commit needed."
+            echo "Greenlight is already up to date."
           else
-            git commit -m "Extract ZIP into Greenlight"
+            git commit -m "Extract latest archive into Greenlight"
             git push
           fi
